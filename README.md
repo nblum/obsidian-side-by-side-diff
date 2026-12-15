@@ -9,14 +9,15 @@
 A Markdown diff viewer for Obsidian: compare two notes or text files side by side or in one column, see what changed,
 and choose which changes to keep. Use it to review a revised draft, compare versions of a note, or merge selected edits into an original.
 
-- **See the differences:** synchronized panes, a line-by-line diff, and inline highlighting within changed lines.
+- **See the differences:** review inline changes in Source-Mode or compare formatted Markdown blocks in
+  [Read-Mode](#source-mode-and-read-mode).
 - **Choose a layout:** compare side by side or stack variants in one column; Automatic follows the view width.
 - **Choose what to keep:** accept or ignore individual changes or whole blocks.
 - **Edit and save deliberately:** edit the target file directly; changes are written only when you save.
 - **Review a separate draft:** create a proposal copy and later merge selected changes back into the original.
 - **Compare external Markdown:** on desktop, drop a `.md` file without importing it into your vault.
 
-Works locally, without an account or network requests. Requires **Obsidian 1.6.6 or later**.
+Comparisons run locally and require no account or external service. The plugin supports **Obsidian 1.6.6 and later**.
 Vault file comparisons are available on desktop, Android, and iOS. Android and iOS device validation is pending.
 
 ![Side-by-Side Diff comparison view](assets/compare-mode.webp)
@@ -45,6 +46,7 @@ Obsidian notifications.
 - [Other ways to open a comparison](#other-ways-to-open-a-comparison)
 - [Illustrated walkthrough](docs/visual-guide.md)
 - [Comparison layouts](#comparison-layouts)
+- [Source-Mode and Read-Mode](#source-mode-and-read-mode)
 - [Compare, suggest, and accept changes](#compare-suggest-and-accept-changes)
 - [Edit and save](#edit-and-save)
 - [Compare external Markdown](#compare-external-markdown)
@@ -84,8 +86,8 @@ The guide and its screenshots are bundled with the plugin and work offline; link
 
 ## Comparison layouts
 
-Use the icon button beside Save to cycle **Automatic → Side by side → Single column → Automatic**. Its icon
-shows an A, two columns, or two stacked rows; the tooltip names the current and next choice. Automatic uses one column
+Choose **Automatic**, **Side by side**, or **Single column** directly in the toolbar. The A, column, and row icons
+stay visible, and the highlighted segment shows the selected layout preference. Automatic uses one column
 when the comparison is narrower than 720 pixels, including a narrow desktop split. Configure the default for new
 comparisons in settings; each open comparison remembers its selected preference.
 
@@ -102,11 +104,33 @@ Narrow views show compact Source/Target file rows and one direction button. Swap
 folders appear only for matching filenames. An editor opened in a wider view remains available after resizing.
 The edit entry is also hidden in wide single-column comparisons. Button heights stay the same when switching
 layouts; larger touch targets depend on the mobile device, not the chosen layout.
-The square layout button matches Save's height and scales its icon to fill the available space.
+Each layout segment matches Save's height.
 In single-column edit mode, the target uses the full width and the source is a collapsible reference above it.
 Changing layout or resizing keeps the live editor and its undo history.
 
 ![Single-column comparison in a narrow desktop view](assets/single-column.webp)
+
+## Source-Mode and Read-Mode
+
+New comparisons open in **Source-Mode** by default. Choose **Read-Mode** under **View on open** in the plugin
+settings to open new comparisons between two vault Markdown notes in the rendered view. The mode switch for the
+current comparison shows the code and book icons side by side and highlights the active mode.
+
+**Source-Mode** shows the line-by-line comparison. For two Markdown notes in your vault, choose the book icon
+(**Read-Mode**) beside the change navigation arrows to see both notes as an aligned, formatted comparison. The
+target shows new content in green **+**, content to remove in red **−**, and content to replace in orange **~**. For a replacement,
+the proposed version appears in the source.
+
+![Read-Mode with the book icon selected, formatted notes side by side, and Accept and Ignore below the active block](assets/read-mode.webp)
+
+Click a change or use `Alt+↑` or `Alt+↓` to show its actions.
+The first change is selected when the comparison opens. Use `Alt+→` to accept the highlighted block or
+`Alt+←` to ignore it. Either action scrolls to and focuses the next open block. **Undo** reverses the whole
+decision, and **Save changes** writes accepted changes to the target. The pencil opens the editor, and
+leaving edit mode returns to Read-Mode. Choose the code icon `<>` (**Source-Mode**) for individual line changes,
+including changed link definitions outside a displayed block, and other changes the rendered view cannot map to source lines.
+The numbered badge uses the same open changed lines in both modes. A badge such as **5–8/20** means the
+rendered block covers changes 5 through 8. Switching back restores the previously selected line within that block.
 
 ## Compare, suggest, and accept changes
 
@@ -115,8 +139,9 @@ Changing layout or resizing keeps the live editor and its undo history.
 In the side-by-side layout, the left and right files are displayed in sync. The file headers identify the
 **Original** and **Comparison**,
 their paths, and the current **Source** and **Target**. `Undo` and change navigation sit directly above the content.
-The arrow icon between the headers reverses the apply direction while preserving file positions. Green marks source
-content to be added; red marks target content to be removed or replaced. The colors follow the selected direction.
+The arrow icon between the headers reverses the apply direction while preserving file positions. In Source-Mode,
+green marks incoming source content, orange marks target content to replace, and red marks target content to delete.
+The colors follow the selected direction.
 The `Swap` icon sits above the direction arrow. The pencil icon beside the target file opens edit mode and moves
 with the target when direction changes; saving and
 the file-actions menu stay in the first toolbar row.
@@ -124,6 +149,8 @@ Save or undo pending changes before reversing; ignored decisions are reopened fo
 The direction is restored with a saved vault comparison. `Swap` exchanges the files' positions; their Original and
 Comparison labels follow the files. If changes are pending, it asks whether to save or discard them first.
 See the [right-to-left example](docs/visual-guide.md#reverse-the-apply-direction) for the resulting file roles and colors.
+
+In side-by-side Source-Mode, click a gray dot between the panes to show that line's review actions.
 
 In side-by-side mode, select text in either file and press `Ctrl/Cmd+C` to copy it. Selection stays in the starting
 pane and copies only that file's text, excluding line numbers, review controls, and visual alignment gaps. Single-column

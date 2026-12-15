@@ -2,6 +2,7 @@
   { "filename": "single-column.webp", "description": "Narrow single-column comparison with compact row actions and block controls below the content" },
   { "filename": "active-change.webp", "description": "Active change frame with a position badge among open changes" },
   { "filename": "compare-mode.webp", "description": "Comparison with inline changes and grouped actions" },
+  { "filename": "read-mode.webp", "description": "Read-Mode with rendered Markdown, the selected book icon and block review actions" },
   { "filename": "file-selection.png", "description": "Original preview and comparison-file selector" },
   { "filename": "file-menu.webp", "description": "Compare with another file in a note's context menu" },
   { "filename": "compare-two-files-menu.png", "description": "Compare files from a two-file selection" },

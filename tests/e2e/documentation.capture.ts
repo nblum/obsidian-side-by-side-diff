@@ -11,6 +11,7 @@ const output = resolve("e2e-results/screenshots");
 const view = ".workspace-leaf.mod-active .file-diff-sbs-view";
 const save = `${view} .file-diff-sbs-save-action`;
 const accept = `${view} button[aria-keyshortcuts='Alt+ArrowRight']`;
+const activeAccept = `${view} .file-diff-sbs-active-change button[aria-keyshortcuts='Alt+ArrowRight']`;
 const undo = `${view} button[aria-keyshortcuts='Ctrl+Z']`;
 const left = "Release notes.md";
 const right = "Revised release notes.md";
@@ -42,7 +43,7 @@ async function capture(filename: string, selector = view): Promise<void> {
   if (selector === view) {
     const height = await browser.execute((selector) => {
       const root = document.querySelector(selector);
-      const content = root?.querySelector(".file-diff-sbs-grid, .file-diff-sbs-edit-grid, .file-diff-sbs-selection-grid");
+      const content = root?.querySelector(".file-diff-sbs-grid, .file-diff-sbs-edit-grid, .file-diff-sbs-selection-grid, .file-diff-sbs-reading-grid");
       if (!root || !content) throw new Error("Expected a rendered comparison or selection grid.");
       return Math.ceil(content.getBoundingClientRect().bottom - root.getBoundingClientRect().top + 12);
     }, selector);
@@ -109,13 +110,25 @@ describe("documentation screenshots (opt-in)", () => {
     await expect($(`${view} .file-diff-sbs-summary`)).toHaveText("Open: 5 · Accepted: 0 · Ignored: 0");
     await expect($(`${view} [data-review-status='open'] .file-diff-sbs-review-marker`)).not.toExist();
     await capture("compare-mode.webp");
+    const readingToggle = $(`${view} .file-diff-sbs-reading-toggle`);
+    const readingGrid = $(`${view} .file-diff-sbs-reading-grid`);
+    await readingToggle.click();
+    await expect(readingToggle).toHaveAttribute("aria-pressed", "true");
+    await expect(readingGrid).toHaveAttribute("aria-busy", "false");
+    await expect(readingGrid.$("h1")).toHaveText("Spring release");
+    await expect(readingGrid.$("li=Check the examples and keyboard shortcuts.")).toBeDisplayed();
+    await expect(readingGrid.$("[aria-current='true'] [data-diff-operation='replace']")).toBeDisplayed();
+    await expect(readingGrid.$("[aria-current='true'] [data-review-action='accept']")).toBeDisplayed();
+    await capture("read-mode.webp");
+    await readingToggle.click();
+    await expect(readingToggle).toHaveAttribute("aria-pressed", "false");
     await capture("grouped-changes.png", `${view} .file-diff-sbs-group`);
     await $(`${view} .file-diff-sbs-keep-both`).click();
     await expect($(`${view} .file-diff-sbs-summary`)).toHaveText("Open: 1 · Accepted: 4 · Ignored: 0");
     await capture("kept-variants.webp");
     await $(undo).click();
     await expect($$(accept)).toBeElementsArrayOfSize(5);
-    await browser.executeObsidianCommand("side-by-side-diff:next-change");
+    await $(`${view} [data-diff-change='true'] .file-diff-sbs-cell[data-present='true']`).click();
     await browser.executeObsidianCommand("side-by-side-diff:next-change");
     await expect($(`${view} .file-diff-sbs-change-position`)).toHaveText("2/5");
     await capture("active-change.webp");
@@ -137,7 +150,7 @@ describe("documentation screenshots (opt-in)", () => {
     }, view), null, 2));
     await $(`${view} .file-diff-sbs-direction-button`).click();
     await $(`${view} .file-diff-sbs-direction-button`).click();
-    await expect($(`${view} .file-diff-sbs-change-position`)).not.toExist();
+    await expect($(`${view} .file-diff-sbs-change-position`)).toHaveText("1/5");
 
     await $(`${view} .file-diff-sbs-file-edit-button`).click();
     await expect($(`${view} [contenteditable='true']`)).toExist();
@@ -151,14 +164,14 @@ describe("documentation screenshots (opt-in)", () => {
     await $(`${view} .file-diff-sbs-direction-button`).click();
     await expect($(`${view} .file-diff-sbs-right-file .file-diff-sbs-role-target`)).toExist();
 
-    await $(`${view} button[aria-keyshortcuts='Alt+ArrowLeft']`).click();
+    await $(`${view} .file-diff-sbs-active-change button[aria-keyshortcuts='Alt+ArrowLeft']`).click();
     await expect($$(accept)).toBeElementsArrayOfSize(4);
     await expect($(`${view} .file-diff-sbs-summary`)).toHaveText("Open: 4 · Accepted: 0 · Ignored: 1");
     await expect($(`${view} [data-review-status='ignored'] .file-diff-sbs-review-marker`)).toHaveAttribute("aria-label", "Ignored");
     await capture("ignored-changes.webp");
     await $(undo).click();
     await expect($$(accept)).toBeElementsArrayOfSize(5);
-    await $(accept).click();
+    await $(activeAccept).click();
     await expect($(`${view} [data-diff-pending='insert']`)).toExist();
     await expect($(`${view} .file-diff-sbs-review-feedback`)).toHaveText("Change staged. Save to write it.");
     await expect($(`${view} .file-diff-sbs-summary`)).toHaveText("Open: 4 · Accepted: 1 · Ignored: 0");
@@ -194,7 +207,7 @@ describe("documentation screenshots (opt-in)", () => {
     await recordFrame();
     while (await $$(accept).length > 0) {
       const remaining = await $$(accept).length;
-      await $(accept).click();
+      await $(activeAccept).click();
       await expect($$(accept)).toBeElementsArrayOfSize(remaining - 1);
       await expect($(save)).toBeEnabled();
       await expect($(`${view} .file-diff-sbs-review-feedback`)).toHaveText("Change staged. Save to write it.");

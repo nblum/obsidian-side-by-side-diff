@@ -178,3 +178,34 @@ test("both settings renderers offer layout defaults and persist only valid selec
     assert.equal(settings.defaultLayout, "side-by-side");
   }
 });
+
+test("both settings renderers offer and persist the opening view mode", async () => {
+  const settings = { ...DEFAULT_SETTINGS };
+  const persisted: string[] = [];
+  const tab = Object.create(module.exports.FileDiffSettingsTab.prototype) as FileDiffSettingsTab;
+  Object.assign(tab, {
+    containerEl: { empty: () => { legacySettings.length = 0; } },
+    plugin: {
+      manifest, language: "en", settings, translate: (key: string) => key,
+      saveSettings: () => { persisted.push(settings.defaultViewMode); return Promise.resolve(); }
+    }
+  });
+  const definition = tab.getSettingDefinitions().find(item => "name" in item && item.name === "settings.viewMode.name");
+  assert.ok(definition && "control" in definition && "options" in definition.control);
+  assert.equal(definition.control.key, "defaultViewMode");
+  assert.equal(definition.control.defaultValue, "source");
+  const options = { source: "actions.leaveReadingView", read: "actions.readingView" };
+  assert.deepEqual({ ...definition.control.options }, options);
+  tab.display();
+  const control = legacySettings.find(setting => setting.name === "settings.viewMode.name")?.control;
+  assert.ok(control?.change);
+  assert.equal(control.value, "source");
+  assert.deepEqual(control.options, options);
+  await control.change("read");
+  await tab.setControlValue("defaultViewMode", "invalid");
+  assert.equal(settings.defaultViewMode, "read");
+  tab.display();
+  assert.equal(legacySettings.find(setting => setting.name === "settings.viewMode.name")?.control?.value, "read");
+  await tab.setControlValue("defaultViewMode", "source");
+  assert.deepEqual(persisted, ["read", "source"]);
+});

@@ -6,10 +6,39 @@ All notable changes to Side-by-Side Diff are documented here.
 
 ### Added
 
+- Add a Read-Mode for two vault Markdown notes. Align formatted blocks and preview target
+  insertions in green, removals in red, and replacements in orange. Keep the comparison toolbar and its
+  editing controls available and use the code icon to return to the same change in Source-Mode. Accept or
+  ignore complete Markdown blocks in Read-Mode with shared review decisions, undo, and explicit saving. A frame
+  connects each reviewed block to its buttons and separates it from adjacent changes.
+  [Issue #6](https://github.com/nblum/obsidian-side-by-side-diff/issues/6)
+
+  ![Read-Mode in Obsidian with two formatted notes, the selected book icon, and Accept and Ignore below the active block](https://raw.githubusercontent.com/nblum/obsidian-side-by-side-diff/refs/tags/0.14.0/assets/read-mode.webp)
+
 - Add `Compare to left` and `Compare to right` to desktop tab menus to compare two open text files in tab order.
+- Add a **View on open** setting to start new vault Markdown comparisons in Source-Mode or Read-Mode.
+
+### Changed
+
+- Highlight the active layout and view mode in switches that display their available states together.
+- Show review controls only for the highlighted change in Source-Mode and Read-Mode. Highlight the first change
+  when a comparison opens, and select other changes by clicking them or using change navigation.
+- Mark inactive open lines with a gray dot between the panes in side-by-side Source-Mode.
+- Show a range such as `5–8/20` on the active Read-Mode block when it covers multiple open changed lines.
+- Move the Read-Mode and Source-Mode toggle beside the previous and next change buttons above the comparison.
+- Use a checkmark for Accept and a cross for Ignore on Read-Mode block buttons in either merge direction.
 
 ### Fixed
 
+- Highlight lines and inline text to replace in orange on the Source-Mode target side. Keep red for deletions.
+- Let `Alt+ArrowRight` accept and `Alt+ArrowLeft` ignore the highlighted block in Read-Mode.
+- Scroll to and focus the next open block after accepting or ignoring a change in Read-Mode.
+- Keep the visible passage and the selected change when switching between Source-Mode and Read-Mode.
+- Keep the active change number consistent across Source-Mode and Read-Mode by counting open changed lines in both.
+- Preserve Read-Mode and its staged review when a compared note is renamed or moved.
+- Display variants retained with **Keep both** without deletion markers or navigation stops in Read-Mode.
+- Show a Source-Mode hint when a block depends on a changed link definition elsewhere in the note, so the visible
+  text and link destination can be reviewed together.
 - Use Obsidian's window timer for the CLI vault index check to follow its popout compatibility guidance.
 
 ## [0.13.0] - 2026-11-25

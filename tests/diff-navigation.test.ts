@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { clearChangeTargetMetadata, getAutoAdvanceTargetPosition, getChangeKeyboardAction, getChangeRowIndexes, getNextChangeIndex, isUndoShortcut } from "../src/diff-navigation.ts";
+import { clearChangeTargetMetadata, formatChangePositions, getAutoAdvanceTargetPosition, getChangeKeyboardAction, getChangeRowIndexes, getNextChangeIndex, isUndoShortcut } from "../src/diff-navigation.ts";
 
 test("maps Alt-arrow shortcuts to navigation and change actions", () => {
 	assert.equal(getChangeKeyboardAction("ArrowUp", true, false, false, false), "previous");
@@ -41,6 +41,12 @@ test("collects only non-equal rows as navigation targets", () => {
 		{ equal: true },
 		{ equal: false },
 	]), [1, 3]);
+});
+
+test("formats a block's consecutive change positions while preserving gaps", () => {
+	assert.equal(formatChangePositions([5]), "5");
+	assert.equal(formatChangePositions([5, 6, 7, 8]), "5–8");
+	assert.equal(formatChangePositions([1, 3, 4, 7, 8, 9, 12]), "1, 3–4, 7–9, 12");
 });
 
 test("navigates forward and backward with wraparound", () => {

@@ -68,12 +68,12 @@ export function splitLines(content: string): string[] {
 }
 
 /** Reassembles edited lines while preserving the target file's line ending style. */
-export function joinLines(lines: string[], originalContent: string): string {
+export function joinLines(lines: string[], originalContent: string, preserveFinalBlankLine = false): string {
 	if (lines.length === 0) {
 		return "";
 	}
 	const lineEnding = originalContent.match(/\r\n|\r|\n/)?.[0] ?? "\n";
-	const hasFinalLineEnding = /(?:\r\n|\r|\n)$/.test(originalContent);
+	const hasFinalLineEnding = /(?:\r\n|\r|\n)$/.test(originalContent) || (preserveFinalBlankLine && lines.at(-1) === "");
 	return lines.join(lineEnding) + (hasFinalLineEnding ? lineEnding : "");
 }
 
@@ -275,10 +275,25 @@ export function applyAlignedRowChange(
 ): { leftLines: string[]; rightLines: string[] } {
 	const nextLeftLines = [...leftLines];
 	const nextRightLines = [...rightLines];
+	applyAlignedChangeToTarget(direction === "left-to-right" ? nextRightLines : nextLeftLines, row, direction);
+	return { leftLines: nextLeftLines, rightLines: nextRightLines };
+}
+
+/** Applies changes in reverse order so later splices never shift earlier indexes. */
+export function applyAlignedTargetChanges(lines: string[], rows: readonly IndexedDiffRow[], direction: DiffDirection): string[] {
+	const targetLines = [...lines];
+	for (let index = rows.length - 1; index >= 0; index -= 1) {
+		const row = rows[index];
+		if (row) applyAlignedChangeToTarget(targetLines, row, direction);
+	}
+	return targetLines;
+}
+
+/** Mutates a working copy using the physical target indexes in an aligned row. */
+function applyAlignedChangeToTarget(targetLines: string[], row: IndexedDiffRow, direction: DiffDirection): void {
 	const leftToRight = direction === "left-to-right";
 	const sourceValue = leftToRight ? row.left : row.right;
 	const targetValue = leftToRight ? row.right : row.left;
-	const targetLines = leftToRight ? nextRightLines : nextLeftLines;
 	const targetIndex = leftToRight ? row.rightIndex : row.leftIndex;
 
 	if (sourceValue === null) {
@@ -290,8 +305,6 @@ export function applyAlignedRowChange(
 	} else {
 		targetLines[targetIndex] = sourceValue;
 	}
-
-	return { leftLines: nextLeftLines, rightLines: nextRightLines };
 }
 
 /** Resolves a row visually while preserving the literal content and positions of both files. */

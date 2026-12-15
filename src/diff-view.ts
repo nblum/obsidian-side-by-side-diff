@@ -1,12 +1,12 @@
-import { FileSystemAdapter, ItemView, Menu, Platform, TFile, setIcon, setTooltip } from "obsidian";
+import { Component, FileSystemAdapter, ItemView, Menu, Platform, TFile, parseLinktext, setIcon, setTooltip } from "obsidian";
 import { showStatusNotice } from "./status-message";
 import { getDesktopPaths } from "./desktop-capabilities";
-import { getNextDiffLayout, resolveDiffLayout, SINGLE_COLUMN_BREAKPOINT, type DiffLayout } from "./diff-layout";
+import { DIFF_LAYOUTS, resolveDiffLayout, SINGLE_COLUMN_BREAKPOINT, type DiffLayout } from "./diff-layout";
 import { DIFF_LAYOUT_ICONS } from "./layout-icons";
 import type { TAbstractFile, ViewStateResult, WorkspaceLeaf } from "obsidian";
-import { applyAlignedRowChange, convertLineEndings, getDiffRowKey, getDiffRowType, getIgnoredDiffRow, getInlineDiffTokens, getLineSyncPlan, joinLines, serializeEditableLines, splitLines, swapDiffRowKey, type DiffDirection, type IndexedDiffRow, type InlineDiffToken } from "./diff-core";
+import { applyAlignedRowChange, applyAlignedTargetChanges, convertLineEndings, getDiffRowKey, getDiffRowType, getIgnoredDiffRow, getInlineDiffTokens, getLineSyncPlan, joinLines, serializeEditableLines, splitLines, swapDiffRowKey, type DiffDirection, type IndexedDiffRow, type InlineDiffToken } from "./diff-core";
 import { createComparisonModelFromLines, type ComparisonOptions, type ComparisonRowModel } from "./diff-model";
-import { clearChangeTargetMetadata, getAutoAdvanceTargetPosition, getChangeKeyboardAction, getNextChangeIndex, isUndoShortcut, type ChangeNavigationDirection } from "./diff-navigation";
+import { clearChangeTargetMetadata, formatChangePositions, getAutoAdvanceTargetPosition, getChangeKeyboardAction, getNextChangeIndex, isUndoShortcut, type ChangeNavigationDirection } from "./diff-navigation";
 import { DeleteChangeCopyModal, DeleteIdenticalFileModal, FilePickerModal, UnsavedChangesModal } from "./modals";
 import { createGuardedSaveTransform, SaveConflictError } from "./save-guard";
 import { isTextFile, VIEW_TYPE } from "./file-utils";
@@ -22,8 +22,11 @@ import { parseDiffViewState, swapDiffViewState, type DiffViewState } from "./dif
 import { writePendingChanges, type FileSaveResult, type PendingSaveResult } from "./pending-save";
 import { createPendingTargetPreview, type PendingTargetPreview } from "./pending-diff";
 import type { Language } from "./i18n";
+import type { ComparisonViewMode } from "./settings-model";
 import type { ReviewCounts } from "./review-state";
 import { HelpModal } from "./help-modal";
+import { alignReadingBlocks, getReadingBlocks, getReadingReviewGroups, getReadingTargetOperation, type ReadingLineRange, type ReadingTargetOperation } from "./reading-diff";
+import { getReadingReferenceDependencies, renderReadingSource, type ReadingSourceMap } from "./reading-source";
 
 export type { PaneMode } from "./diff-view-state";
 type ComparisonFile = TFile | ExternalMarkdown;
@@ -41,6 +44,40 @@ interface ScrollPosition {
   left: number;
   editorTop: number;
   editorLeft: number;
+  modeSwitchAnchor?: ComparisonScrollAnchor | null;
+}
+
+interface ComparisonScrollAnchor {
+  rowIndex: number;
+  offset: number;
+}
+
+interface ReadingViewState {
+  leftPath: string;
+  rightPath: string;
+  enabled: boolean;
+  activeRowIndex: number | null;
+}
+
+interface ReadingRowPosition {
+  sourceRanges: ReadingLineRange[];
+  changeRows: readonly number[];
+}
+
+interface ReadingScrollRow {
+  row: HTMLElement;
+  range: ReadingLineRange;
+}
+
+interface ReadingContent {
+  leftContent: string;
+  rightContent: string;
+  scrollPosition: ScrollPosition | null;
+}
+
+/** Limits reading view to notes with a vault path for resolving internal links and embeds. */
+function isVaultMarkdown(file: ComparisonFile): file is TFile {
+  return file instanceof TFile && file.extension.toLowerCase() === "md";
 }
 
 interface EditInputSnapshot {
@@ -65,7 +102,7 @@ interface ChangeActions {
 
 interface DiffViewPlugin {
   readonly language: Language;
-  readonly settings: { autoAdvanceAfterChange: boolean; defaultApplyDirection: DiffDirection; defaultLayout?: DiffLayout; alignMarkdownByHeadings: boolean; changeCopySuffix: string; recentRightFilePaths: string[] };
+  readonly settings: { autoAdvanceAfterChange: boolean; defaultApplyDirection: DiffDirection; defaultLayout?: DiffLayout; defaultViewMode: ComparisonViewMode; alignMarkdownByHeadings: boolean; changeCopySuffix: string; recentRightFilePaths: string[] };
   translate(key: string, variables?: Record<string, string | number>): string;
   rememberRecentRightFile(file: TFile): Promise<void>;
 }
@@ -94,6 +131,10 @@ export class SideBySideDiffView extends ItemView {
   private retainedExternalMarkdown: ExternalMarkdown | null = null;
   private dropToken = 0;
   private renderToken = 0;
+  private readingView: ReadingViewState | null = null;
+  private readingComponent: Component | null = null;
+  private readingRender: Promise<void> | null = null;
+  private readonly readingRowPositions = new WeakMap<HTMLElement, ReadingRowPosition>();
   private comparisonOptions: ComparisonOptions = {};
   private readonly changeActions = new Map<number, ChangeActions>();
   private rightEditorState: RightEditorState | null = null;
@@ -105,6 +146,7 @@ export class SideBySideDiffView extends ItemView {
   private pendingEditSyncPreferredIndex: number | null = null;
   private saveRequestInProgress = false;
   private activeChangeRowIndex: number | null = null;
+  private openLinePositions = new Map<number, number>();
   private changePositionBadge: HTMLElement | null = null;
   private previousChangeButton: HTMLButtonElement | null = null;
   private nextChangeButton: HTMLButtonElement | null = null;
@@ -129,18 +171,19 @@ export class SideBySideDiffView extends ItemView {
     if (!root || this.composing) return;
     const layout = resolveDiffLayout(this.state.layout ?? "auto", this.contentEl.clientWidth);
     const compactHeader = this.contentEl.clientWidth > 0 && this.contentEl.clientWidth < SINGLE_COLUMN_BREAKPOINT;
-    const layoutButton = root.querySelector<HTMLButtonElement>(".file-diff-sbs-layout-button");
-    if (layoutButton) this.updateLayoutButton(layoutButton);
+    const layoutSwitch = root.querySelector<HTMLElement>(".file-diff-sbs-layout-switch");
+    if (layoutSwitch) this.updateLayoutSwitch(layoutSwitch);
     if (root.dataset.layout === layout && root.dataset.compactHeader === String(compactHeader)) return;
     const scroll = root.querySelector<HTMLElement>(".file-diff-sbs-scroll, .file-diff-sbs-selection-scroll");
     const scrollTop = scroll?.getBoundingClientRect().top ?? 0;
     const rows = Array.from(root.querySelectorAll<HTMLElement>(".file-diff-sbs-row"));
-    const anchor = rows.find(row => row.getBoundingClientRect().bottom > scrollTop);
+    const anchorRows = this.isReading ? Array.from(root.querySelectorAll<HTMLElement>(".file-diff-sbs-reading-row")) : rows;
+    const anchor = anchorRows.find(row => row.getBoundingClientRect().bottom > scrollTop);
     const offset = anchor ? anchor.getBoundingClientRect().top - scrollTop : 0;
     const focused = this.contentEl.ownerDocument.activeElement;
     const hadFocus = focused !== null && root.contains(focused);
     const selection = this.contentEl.ownerDocument.getSelection();
-    if (!this.state.editRight && selection?.anchorNode && root.contains(selection.anchorNode)) selection.removeAllRanges();
+    if (!this.state.editRight && !this.isReading && selection?.anchorNode && root.contains(selection.anchorNode)) selection.removeAllRanges();
     root.dataset.layout = layout;
     root.dataset.compactHeader = String(compactHeader);
     // DOM order follows the stacked reading order; wide mode restores the paired order.
@@ -165,7 +208,8 @@ export class SideBySideDiffView extends ItemView {
       else group.prepend(controls);
     }
     if (hadFocus && focused.instanceOf(HTMLElement)) {
-      const nextFocus = root.contains(focused) && focused.getBoundingClientRect().height > 0 ? focused : layoutButton;
+      const nextFocus = root.contains(focused) && focused.getBoundingClientRect().height > 0
+        ? focused : layoutSwitch?.querySelector<HTMLButtonElement>("[aria-pressed='true']");
       if (nextFocus && this.contentEl.ownerDocument.activeElement !== nextFocus) nextFocus.focus({ preventScroll: true });
     }
     for (const button of root.querySelectorAll<HTMLButtonElement>(".file-diff-sbs-merge-button")) {
@@ -185,30 +229,45 @@ export class SideBySideDiffView extends ItemView {
     if (this.rightEditorState) this.scheduleEditablePaneSync(this.rightEditorState.editor);
   }
 
-  /** Adds an icon-only control that cycles through all three layout preferences. */
+  /** Exposes all layout preferences as a group of directly selectable buttons. */
   private buildLayoutSelector(parent: HTMLElement): void {
-    const button = parent.createEl("button", { cls: "clickable-icon file-diff-sbs-layout-button" });
-    button.setAttribute("type", "button");
-    this.updateLayoutButton(button);
-    button.addEventListener("click", () => { this.setLayout(getNextDiffLayout(this.state.layout ?? "auto")); });
+    const group = parent.createDiv({ cls: "file-diff-sbs-layout-switch" });
+    const preference = this.state.layout ?? "auto";
+    group.setAttribute("role", "group");
+    group.setAttribute("aria-label", this.translate("view.layout.label"));
+    group.setAttribute("data-layout-preference", preference);
+    for (const option of DIFF_LAYOUTS) {
+      const button = group.createEl("button", { cls: "clickable-icon file-diff-sbs-layout-button" });
+      button.setAttribute("type", "button");
+      button.setAttribute("data-layout-option", option);
+      button.setAttribute("aria-pressed", String(option === preference));
+      const label = this.translate(`view.layout.${option}`);
+      button.setAttribute("aria-label", label);
+      setTooltip(button, label);
+      setIcon(button, DIFF_LAYOUT_ICONS[option]);
+      button.addEventListener("click", () => {
+        if (option !== (this.state.layout ?? "auto")) this.setLayout(option);
+      });
+    }
   }
 
-  /** Names the selected preference and the next action even when Auto resolves to the same layout. */
-  private updateLayoutButton(button: HTMLButtonElement): void {
+  /** Marks the chosen preference, including Auto when the viewport resolves to a fixed layout. */
+  private updateLayoutSwitch(group: HTMLElement): void {
     const preference = this.state.layout ?? "auto";
-    const label = this.translate("view.layout.switch", {
-      current: this.translate(`view.layout.${preference}`),
-      next: this.translate(`view.layout.${getNextDiffLayout(preference)}`)
-    });
-    button.setAttribute("data-layout-preference", preference);
-    button.setAttribute("aria-label", label);
-    setTooltip(button, label);
-    setIcon(button, DIFF_LAYOUT_ICONS[preference]);
+    group.setAttribute("data-layout-preference", preference);
+    for (const button of group.querySelectorAll(".file-diff-sbs-layout-button")) {
+      button.setAttribute("aria-pressed", String(button.getAttribute("data-layout-option") === preference));
+    }
   }
 
   /** Exposes the current comparison state without allowing external mutation. */
   get state(): Readonly<DiffViewState> {
     return { ...this.viewState };
+  }
+
+  /** Suspends Reading view while its target is being edited. */
+  private get isReading(): boolean {
+    return this.readingView?.enabled === true && !this.state.editRight;
   }
 
   /** Keeps proposal workflows fixed while allowing ordinary comparisons to merge either way. */
@@ -471,6 +530,7 @@ export class SideBySideDiffView extends ItemView {
     const nextState = parseDiffViewState(state, this.plugin.settings.defaultApplyDirection, this.plugin.settings.defaultLayout ?? "auto");
     if (nextState.leftPath !== this.externalMarkdown?.path && nextState.rightPath !== this.externalMarkdown?.path) this.externalMarkdown = null;
     if (nextState.leftPath !== this.retainedExternalMarkdown?.path && nextState.rightPath !== this.retainedExternalMarkdown?.path) this.retainedExternalMarkdown = null;
+    if (nextState.leftPath !== this.state.leftPath || nextState.rightPath !== this.state.rightPath) this.activeChangeRowIndex = null;
     this.dropToken += 1;
     this.viewState = nextState;
     await this.renderDiff();
@@ -501,6 +561,9 @@ export class SideBySideDiffView extends ItemView {
       }
     }
     this.disposeRightEditorObserver();
+    this.renderToken += 1;
+    this.readingView = null;
+    this.disposeReadingView();
     this.contentEl.empty();
   }
   /** Refreshes compared files without replacing unsaved editor text or its conflict baseline. */
@@ -640,7 +703,7 @@ export class SideBySideDiffView extends ItemView {
   }
   /** Copies comparison text without interface elements, respecting the current reading layout. */
   handleCopy(event: ClipboardEvent): void {
-    if (this.state.editRight || !event.clipboardData) return;
+    if (this.state.editRight || this.isReading || !event.clipboardData) return;
     const selection = this.contentEl.ownerDocument.getSelection();
     if (!selection || selection.isCollapsed || selection.rangeCount !== 1) return;
     const range = selection.getRangeAt(0);
@@ -760,6 +823,10 @@ export class SideBySideDiffView extends ItemView {
     this.viewState = nextState;
     this.session.migratePath(oldPath, file.path);
     if (changed) {
+      const { leftPath, rightPath } = nextState;
+      if (this.readingView && leftPath !== null && rightPath !== null) {
+        this.readingView = { ...this.readingView, leftPath, rightPath };
+      }
       void this.renderDiff(this.getScrollPosition());
     }
   }
@@ -767,6 +834,8 @@ export class SideBySideDiffView extends ItemView {
   async renderDiff(scrollPosition: ScrollPosition | null = null, loaded: LoadedComparison | null = null): Promise<void> {
     this.disposeRightEditorObserver();
     const token = ++this.renderToken;
+    this.disposeReadingView();
+    this.saveButton = null;
     this.changePositionBadge = null;
     this.previousChangeButton = null;
     this.nextChangeButton = null;
@@ -777,6 +846,11 @@ export class SideBySideDiffView extends ItemView {
     this.contentEl.empty();
     this.contentEl.addClass("file-diff-sbs-view");
     const leftPath = this.state.leftPath;
+    const rightPath = this.state.rightPath;
+    const reading = this.readingView;
+    if (reading && (reading.leftPath !== leftPath || reading.rightPath !== rightPath)) {
+      this.readingView = null;
+    }
     if (leftPath === null) {
       this.renderMessage(this.translate("view.leftUnavailable"));
       return;
@@ -792,7 +866,6 @@ export class SideBySideDiffView extends ItemView {
       if (token !== this.renderToken) {
         return;
       }
-      const rightPath = this.state.rightPath;
       if (rightPath === null) {
         if (!(leftFile instanceof TFile)) leftFile.content = storedLeftContent;
         this.buildSelectionLayout(leftFile, splitLines(leftContent));
@@ -812,6 +885,13 @@ export class SideBySideDiffView extends ItemView {
       }
       if (!(leftFile instanceof TFile)) leftFile.content = storedLeftContent;
       if (!(rightFile instanceof TFile)) rightFile.content = storedRightContent;
+      const supportsReading = isVaultMarkdown(leftFile) && isVaultMarkdown(rightFile);
+      // Apply the setting once per Markdown pair, including when opening in Source-Mode.
+      if (supportsReading && this.readingView == null) {
+        this.readingView = { leftPath, rightPath, enabled: this.plugin.settings.defaultViewMode === "read", activeRowIndex: null };
+      }
+      const readingContent = this.isReading && supportsReading
+        ? { leftContent, rightContent, scrollPosition } : null;
       const leftLines = splitLines(leftContent);
       const rightLines = splitLines(rightContent);
       if (this.state.editRight) {
@@ -824,13 +904,397 @@ export class SideBySideDiffView extends ItemView {
           (this.applyDirection === "left-to-right" ? rightLines : leftLines).push("");
         }
       }
-      this.buildLayout(leftFile, rightFile, leftLines, rightLines);
+      this.buildLayout(leftFile, rightFile, leftLines, rightLines, readingContent);
       this.updateLayout();
-      this.restoreScrollPosition(scrollPosition);
+      if (!readingContent) this.restoreScrollPosition(scrollPosition);
     } catch (error) {
+      if (token !== this.renderToken) return;
+      this.disposeReadingView();
+      this.contentEl.empty();
       console.error("Side-by-Side Diff: Could not read the comparison files.", error);
       this.renderMessage(this.translate("view.readFailed"));
     }
+  }
+  /** Switches presentation without changing the review session or comparison workspace state. */
+  private async toggleReadingView(): Promise<void> {
+    const reading = this.readingView;
+    if (!reading) return;
+    const position = this.getScrollPosition();
+    if (position) position.modeSwitchAnchor = this.getComparisonScrollAnchor();
+    reading.enabled = !reading.enabled;
+    reading.activeRowIndex = null;
+    await this.renderDiff(position);
+    this.contentEl.querySelector<HTMLButtonElement>(".file-diff-sbs-reading-toggle")?.focus({ preventScroll: true });
+  }
+
+  /** Keeps the same accessible toolbar control available on either side of the transition. */
+  private buildReadingViewToggle(parent: HTMLElement): void {
+    const button = parent.createEl("button", {
+      cls: "clickable-icon file-diff-sbs-reading-toggle",
+      attr: { type: "button" }
+    });
+    const label = this.translate("actions.readingView");
+    button.setAttribute("aria-label", label);
+    button.setAttribute("aria-pressed", String(this.isReading));
+    setTooltip(button, label);
+    for (const icon of ["code", "book-open"]) {
+      const segment = button.createSpan({ cls: "file-diff-sbs-reading-toggle-icon", attr: { "aria-hidden": "true" } });
+      setIcon(segment, icon);
+    }
+    button.addEventListener("click", () => { void this.toggleReadingView(); });
+  }
+
+  /** Renders both notes inside the comparison's existing scroll area. */
+  private buildReadingContent(root: HTMLElement, scroll: HTMLElement, left: TFile, right: TFile, content: ReadingContent, lines: readonly IndexedDiffRow[]): void {
+    const grid = scroll.createDiv({ cls: "file-diff-sbs-reading-grid", attr: { "aria-busy": "true" } });
+    this.registerReviewSelection(grid);
+    const component = this.addChild(new Component());
+    this.readingComponent = component;
+    const direction = this.applyDirection;
+    const sourceSide = direction === "left-to-right" ? "left" : "right";
+    const targetSide = sourceSide === "left" ? "right" : "left";
+    grid.addEventListener("pointerdown", (event) => {
+      if (event.button !== 0 || root.dataset.layout === "single-column") return;
+      const target = event.target as Element | null;
+      if (typeof target?.closest !== "function") return;
+      const side = target.closest<HTMLElement>(".file-diff-sbs-reading-cell")?.dataset.readingSide;
+      if (side !== undefined && grid.dataset.diffSelectionSide !== side) {
+        grid.ownerDocument.getSelection()?.removeAllRanges();
+        grid.dataset.diffSelectionSide = side;
+      }
+    });
+    grid.addEventListener("click", (event) => {
+      const target = event.target as Element | null;
+      if (typeof target?.closest !== "function") return;
+      if (target.closest(".task-list-item-checkbox")) {
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
+      const link = target.closest("a.internal-link[data-href]")?.getAttribute("data-href");
+      const cell = target.closest<HTMLElement>(".file-diff-sbs-reading-cell");
+      const side = cell?.dataset.readingLinkSide ?? cell?.dataset.readingSide;
+      if (link == null || link === "" || (side !== "left" && side !== "right")) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const file = side === "left" ? left : right;
+      const path = parseLinktext(link).path;
+      if (path === "" || this.app.metadataCache.getFirstLinkpathDest(path, file.path)) {
+        void this.app.workspace.openLinkText(link, file.path, "tab");
+      }
+    }, { capture: true });
+
+    const staging = grid.createDiv({ cls: "file-diff-sbs-reading-staging", attr: { "aria-hidden": "true" } });
+    const leftPreview = staging.createDiv({ cls: "markdown-rendered file-diff-sbs-reading-content" });
+    const rightPreview = staging.createDiv({ cls: "markdown-rendered file-diff-sbs-reading-content" });
+    const readingSources: Record<EditableSide, ReadingSourceMap> = {
+      left: { blocks: new Map(), definitions: [] },
+      right: { blocks: new Map(), definitions: [] },
+    };
+    const markdown = { left: content.leftContent, right: content.rightContent };
+    this.readingRender = Promise.all([
+      this.renderReadingMarkdown(leftPreview, left, markdown.left, component, readingSources.left),
+      this.renderReadingMarkdown(rightPreview, right, markdown.right, component, readingSources.right),
+    ]).then(([leftRendered, rightRendered]) => {
+      if (this.readingComponent !== component) return;
+      if (leftRendered && rightRendered) {
+        const leftBlocks = getReadingBlocks(leftPreview, link => this.resolveReadingLink(link, left.path));
+        const rightBlocks = getReadingBlocks(rightPreview, link => this.resolveReadingLink(link, right.path));
+        const pairs = alignReadingBlocks(leftBlocks, rightBlocks);
+        const blockRanges = {
+          left: leftBlocks.map(({ node }) => readingSources.left.blocks.get(node)?.range),
+          right: rightBlocks.map(({ node }) => readingSources.right.blocks.get(node)?.range),
+        };
+        const sourceBlocks = sourceSide === "left" ? leftBlocks : rightBlocks;
+        const referenceDependencies = getReadingReferenceDependencies(
+          readingSources[sourceSide], markdown[sourceSide], readingSources[targetSide], markdown[targetSide],
+        );
+        // Per-file line numbers account for gaps when projected onto the shared Source-Mode rows.
+        const sourceRows = { left: new Map<number, number>(), right: new Map<number, number>() };
+        for (const [index, line] of lines.entries()) {
+          if (line.left !== null) sourceRows.left.set(line.leftIndex, index);
+          if (line.right !== null) sourceRows.right.set(line.rightIndex, index);
+        }
+        const reviewGroups = getReadingReviewGroups(pairs, blockRanges, lines);
+        const reviewByBlock = new Map(reviewGroups.flatMap(group => {
+          const review = {
+            ...group,
+            ignored: group.lines.every(index => this.session.getReviewStatus(index) === "ignored"),
+            sourceOnly: group.blocks.some(index => {
+              const position = pairs[index]?.[sourceSide];
+              const block = position == null ? undefined : sourceBlocks[position];
+              return block !== undefined && referenceDependencies.has(block.node);
+            }),
+          };
+          return group.blocks.map(index => [index, review] as const);
+        }));
+        const renderedRows: HTMLElement[] = [];
+        for (const [rowIndex, pair] of pairs.entries()) {
+          const row = grid.createDiv({ cls: "file-diff-sbs-reading-row" });
+          renderedRows.push(row);
+          row.dataset.equal = String(pair.equal);
+          const blocks = {
+            left: pair.left === null ? null : leftBlocks[pair.left]?.node ?? null,
+            right: pair.right === null ? null : rightBlocks[pair.right]?.node ?? null,
+          };
+          const group = reviewByBlock.get(rowIndex);
+          const sourceRanges: ReadingLineRange[] = [];
+          let retained = false;
+          for (const side of ["left", "right"] as const) {
+            const block = pair[side];
+            const range = block === null ? undefined : blockRanges[side][block];
+            if (!range) continue;
+            const start = sourceRows[side].get(range.start);
+            const end = sourceRows[side].get(range.end);
+            if (start === undefined || end === undefined) continue;
+            sourceRanges.push({ start, end });
+            if (!group && side === targetSide) {
+              // Keep both projects retained target lines as equal, even though they have no source counterpart.
+              retained = lines.slice(start, end + 1).some(line => line.equal && line[sourceSide] === null && line[targetSide] !== null);
+            }
+          }
+          sourceRanges.sort((left, right) => left.start - right.start || right.end - left.end);
+          this.readingRowPositions.set(row, { sourceRanges, changeRows: group?.lines ?? [] });
+          if (!pair.equal && !retained) {
+            row.dataset.readingBlock = "true";
+            if (!group || reviewByBlock.get(rowIndex - 1) !== group) row.dataset.readingBlockStart = "true";
+            if (!group || reviewByBlock.get(rowIndex + 1) !== group) row.dataset.readingBlockEnd = "true";
+          }
+          const firstBlock = group?.blocks[0] ?? rowIndex;
+          const ignored = group?.ignored === true;
+          const operation = ignored || retained ? null : getReadingTargetOperation(pair, targetSide);
+          if (operation !== null) {
+            row.dataset.targetOperation = operation;
+            if (group && !group.sourceOnly) {
+              row.dataset.diffChange = "true";
+              row.dataset.diffRowIndex = String(firstBlock);
+            }
+          }
+          for (const side of ["left", "right"] as const) {
+            const incoming = side === targetSide && operation === "insert";
+            const block = incoming ? blocks[sourceSide]?.cloneNode(true) ?? null : blocks[side];
+            const cell = this.buildReadingCell(row, side, block, side === targetSide ? operation : null, incoming ? sourceSide : side);
+            if (side === targetSide && ignored && group.blocks.at(-1) === rowIndex) {
+              row.dataset.reviewStatus = "ignored";
+              const label = this.translate("view.review.ignored");
+              cell.removeAttribute("aria-hidden");
+              delete cell.dataset.gap;
+              cell.createSpan({ cls: "file-diff-sbs-reading-status", text: label });
+            }
+          }
+          const sourceBlock = blocks[sourceSide];
+          const referenceSourceOnly = group ? group.sourceOnly && group.blocks.at(-1) === rowIndex
+            : sourceBlock !== null && referenceDependencies.has(sourceBlock);
+          if (operation !== null && referenceSourceOnly) {
+            row.createDiv({ cls: "file-diff-sbs-reading-status file-diff-sbs-reading-source-only", text: this.translate("view.reading.referenceSourceOnly") });
+          } else if (group?.blocks.at(-1) === rowIndex && !ignored) {
+            const scope = group.blocks.flatMap(index => {
+              const related = renderedRows[index];
+              return related ? [related] : [];
+            });
+            const callbacks: ChangeActions = {
+              accept: () => { void this.reviewReadingBlock(left, right, content, group.lines, firstBlock, direction, "accept"); },
+              reject: () => { void this.reviewReadingBlock(left, right, content, group.lines, firstBlock, direction, "ignore"); },
+            };
+            this.changeActions.set(firstBlock, callbacks);
+            this.buildReadingActions(row, direction, scope, callbacks);
+          }
+        }
+        // Only a mode switch transfers selection. Reading rerenders keep their own active block.
+        if (content.scrollPosition?.modeSwitchAnchor !== undefined && this.readingView && this.activeChangeRowIndex !== null) {
+          const activeLine = this.activeChangeRowIndex;
+          const activeGroup = reviewGroups.find(group => group.lines.includes(activeLine));
+          this.readingView.activeRowIndex = activeGroup?.blocks[0] ?? null;
+        }
+      } else {
+        // A renderer failure is not a document difference.
+        const row = grid.createDiv({ cls: "file-diff-sbs-reading-row" });
+        this.buildReadingCell(row, "left", leftPreview, null);
+        this.buildReadingCell(row, "right", rightPreview, null);
+      }
+      staging.remove();
+      grid.setAttribute("aria-busy", "false");
+      this.updateChangeNavigationState();
+      this.restoreScrollPosition(content.scrollPosition);
+    });
+  }
+
+  /** Distinguishes identical-looking links that resolve differently in each note. */
+  private resolveReadingLink(link: string, from: string): string | null {
+    const { path, subpath } = parseLinktext(link);
+    const destination = path === "" ? from : this.app.metadataCache.getFirstLinkpathDest(path, from)?.path;
+    return destination === undefined ? null : destination + subpath;
+  }
+
+  /** Renders in the note's link context and disables task controls. */
+  private async renderReadingMarkdown(preview: HTMLElement, file: TFile, content: string, component: Component, source: ReadingSourceMap): Promise<boolean> {
+    try {
+      await renderReadingSource(this.app, content, preview, file.path, component, source);
+      if (this.readingComponent !== component) return false;
+      for (const checkbox of preview.querySelectorAll<HTMLInputElement>(".task-list-item-checkbox")) {
+        checkbox.disabled = true;
+      }
+      return true;
+    } catch (error) {
+      if (this.readingComponent === component) {
+        console.error("Side-by-Side Diff: Could not render Markdown.", error);
+        preview.empty();
+        preview.createDiv({ cls: "file-diff-sbs-message", text: this.translate("view.readingRenderFailed") });
+      }
+      return false;
+    }
+  }
+
+  /** Places one formatted block or a gap in the corresponding comparison column. */
+  private buildReadingCell(row: HTMLElement, side: EditableSide, block: Node | null, change: ReadingTargetOperation | null, linkSide = side): HTMLElement {
+    const cell = row.createDiv({ cls: "file-diff-sbs-reading-cell" });
+    cell.dataset.readingSide = side;
+    if (linkSide !== side) cell.dataset.readingLinkSide = linkSide;
+    if (block === null) {
+      cell.dataset.gap = "true";
+      cell.setAttribute("aria-hidden", "true");
+      return cell;
+    }
+    if (change !== null) {
+      cell.dataset.diffOperation = change;
+      cell.createSpan({
+        cls: "file-diff-sbs-reading-marker",
+        text: change === "insert" ? "+" : change === "delete" ? "−" : "~",
+        attr: { role: "img", "aria-label": this.translate(`view.reading.${change}`) },
+      });
+    }
+    const content = cell.createDiv({ cls: "markdown-rendered file-diff-sbs-reading-content" });
+    content.append(block);
+    return cell;
+  }
+
+  /** Places one footer below the reviewed blocks and highlights its scope on hover or focus. */
+  private buildReadingActions(row: HTMLElement, direction: DiffDirection, scope: readonly HTMLElement[], callbacks: ChangeActions): void {
+    const actions = row.createDiv({ cls: "file-diff-sbs-reading-actions" });
+    actions.dataset.targetSide = direction === "left-to-right" ? "right" : "left";
+    const buttons = actions.createDiv({ cls: "file-diff-sbs-reading-action-buttons" });
+    const accept = buttons.createEl("button", {
+      cls: "file-diff-sbs-group-button",
+      attr: { type: "button", "data-review-action": "accept", "aria-keyshortcuts": "Alt+ArrowRight" },
+    });
+    setIcon(accept.createSpan({ cls: "file-diff-sbs-reading-action-icon", attr: { "aria-hidden": "true" } }), "check");
+    accept.createSpan({ text: this.translate("actions.acceptRow") });
+    accept.title = this.translate("actions.acceptGroupTarget", { name: this.getApplyTargetName() });
+    accept.disabled = !this.canApplyChange();
+    accept.addEventListener("click", callbacks.accept);
+    const ignore = buttons.createEl("button", {
+      cls: "file-diff-sbs-group-button",
+      attr: { type: "button", "data-review-action": "ignore", "aria-keyshortcuts": "Alt+ArrowLeft" },
+    });
+    setIcon(ignore.createSpan({ cls: "file-diff-sbs-reading-action-icon", attr: { "aria-hidden": "true" } }), "x");
+    ignore.createSpan({ text: this.translate("actions.ignoreRow") });
+    ignore.title = this.translate("actions.dismissGroupTarget", { name: this.getApplyTargetName() });
+    ignore.addEventListener("click", callbacks.reject);
+    const highlightScope = (): void => {
+      const highlighted = buttons.matches(":hover, :focus-within");
+      for (const block of scope) block.toggleClass("file-diff-sbs-reading-action-scope", highlighted);
+    };
+    buttons.addEventListener("pointerenter", highlightScope);
+    buttons.addEventListener("pointerleave", highlightScope);
+    buttons.addEventListener("focusin", highlightScope);
+    buttons.addEventListener("focusout", (event) => {
+      const related = event.relatedTarget as Node | null;
+      if (!buttons.contains(related) && !buttons.matches(":hover")) {
+        for (const block of scope) block.removeClass("file-diff-sbs-reading-action-scope");
+      }
+    });
+  }
+
+  /** Resolves a rendered block against the same staged text and ledger in both modes. */
+  private async reviewReadingBlock(left: TFile, right: TFile, content: ReadingContent, indexes: readonly number[], blockIndex: number, direction: DiffDirection, action: "accept" | "ignore"): Promise<void> {
+    if (!this.isReading || direction !== this.applyDirection || (action === "accept" && !this.canApplyChange())) return;
+    const scroll = this.getScrollPosition();
+    const position = this.getChangeTargetPosition(blockIndex);
+    try {
+      const loaded = await this.readChangeContents(left, right);
+      if (loaded === null || loaded.rightContent === null) return;
+      const leftContent = this.getDisplayedContent(left.path, loaded.leftContent);
+      const rightContent = this.getDisplayedContent(right.path, loaded.rightContent);
+      const changed = leftContent !== content.leftContent ? left : rightContent !== content.rightContent ? right : null;
+      if (changed !== null) {
+        showStatusNotice(this.translate("notice.comparisonChanged", { name: changed.name }), "warning");
+        await this.renderDiff(scroll, loaded);
+        return;
+      }
+      const rows = this.session.getReviewRows(splitLines(leftContent), splitLines(rightContent), this.comparisonOptions, direction);
+      const open = indexes.filter(index => this.session.getReviewStatus(index) === "open");
+      if (open.length === 0) return;
+      if (this.readingView?.activeRowIndex === blockIndex) this.readingView.activeRowIndex = null;
+      if (action === "accept") {
+        const leftToRight = direction === "left-to-right";
+        const target = leftToRight ? right : left;
+        const targetContent = leftToRight ? rightContent : leftContent;
+        const baseline = leftToRight ? loaded.rightContent : loaded.leftContent;
+        this.stageAlignedChanges(target.path, targetContent, baseline, rows, open, direction);
+        if (this.state.mode === "accept" || this.state.mode === "review") this.session.markProposalChangeAccepted();
+      } else {
+        this.session.dismissRows(open.flatMap(index => {
+          const row = rows[index];
+          return row ? [getDiffRowKey(row)] : [];
+        }));
+      }
+      const rendering = this.renderDiff(scroll, loaded);
+      const token = this.renderToken;
+      await rendering;
+      await this.readingRender;
+      if (token !== this.renderToken) return;
+      if (action === "accept") this.showReviewFeedback("notice.staged");
+      this.advanceAfterResolvedChange(position);
+    } catch (error) {
+      console.error("Side-by-Side Diff: Could not resolve the reading block.", error);
+      showStatusNotice(this.translate("notice.changeFailed"), "error");
+    }
+  }
+
+  /** Unloads Markdown render children before replacing their pane DOM. */
+  private disposeReadingView(): void {
+    const component = this.readingComponent;
+    this.readingComponent = null;
+    this.readingRender = null;
+    if (component) this.removeChild(component);
+  }
+  /** Anchors the first visible comparison row to its aligned source index. */
+  private getComparisonScrollAnchor(): ComparisonScrollAnchor | null {
+    const scroll = this.contentEl.querySelector(".file-diff-sbs-scroll");
+    if (!scroll) return null;
+    const viewport = scroll.getBoundingClientRect();
+    for (const row of scroll.querySelectorAll<HTMLElement>(".file-diff-sbs-row[data-diff-row-index], .file-diff-sbs-reading-row")) {
+      const bounds = row.getBoundingClientRect();
+      if (bounds.top >= viewport.bottom) break;
+      if (bounds.bottom <= viewport.top || bounds.height === 0) continue;
+      const range = this.readingRowPositions.get(row)?.sourceRanges[0];
+      if (range) {
+        // A rendered block may span the viewport; estimate the visible line within it.
+        const height = bounds.height / (range.end - range.start + 1);
+        const index = Math.min(range.end - range.start, Math.max(0, Math.floor((viewport.top - bounds.top) / height)));
+        return { rowIndex: range.start + index, offset: bounds.top + index * height - viewport.top };
+      }
+      if (row.classList.contains("file-diff-sbs-row")) {
+        return { rowIndex: Number(row.dataset.diffRowIndex), offset: bounds.top - viewport.top };
+      }
+    }
+    return null;
+  }
+  /** Finds the rendered block for a source line or the closest block for hidden lines. */
+  private findReadingScrollRow(scroll: Element, rowIndex: number): ReadingScrollRow | null {
+    let nearest: ReadingScrollRow | null = null;
+    let distance = Infinity;
+    for (const row of scroll.querySelectorAll<HTMLElement>(".file-diff-sbs-reading-row")) {
+      for (const range of this.readingRowPositions.get(row)?.sourceRanges ?? []) {
+        const gap = Math.max(range.start - rowIndex, rowIndex - range.end, 0);
+        if (gap === 0) return { row, range };
+        if (gap < distance) {
+          distance = gap;
+          nearest = { row, range };
+        }
+      }
+    }
+    return nearest;
   }
   /** Captures the current diff scroll position before a rerender. */
   getScrollPosition(): ScrollPosition | null {
@@ -850,7 +1314,21 @@ export class SideBySideDiffView extends ItemView {
     }
     const scroll = this.contentEl.querySelector(".file-diff-sbs-scroll, .file-diff-sbs-selection-scroll");
     if (scroll) {
-      scroll.scrollTop = position.top;
+      const anchor = position.modeSwitchAnchor;
+      let top = position.top;
+      if (anchor) {
+        const reading = this.isReading ? this.findReadingScrollRow(scroll, anchor.rowIndex) : null;
+        const row = reading?.row ?? scroll.querySelector(`.file-diff-sbs-row[data-diff-row-index='${String(anchor.rowIndex)}']`);
+        if (row) {
+          const bounds = row.getBoundingClientRect();
+          const range = reading?.range;
+          const height = range ? bounds.height / (range.end - range.start + 1) : bounds.height;
+          const index = range ? Math.min(Math.max(anchor.rowIndex, range.start), range.end) - range.start : 0;
+          const offset = Math.max(anchor.offset, 1 - height);
+          top = scroll.scrollTop + bounds.top + index * height - scroll.getBoundingClientRect().top - offset;
+        }
+      }
+      scroll.scrollTop = top;
       scroll.scrollLeft = position.left;
     }
     const editor = this.contentEl.querySelector(".file-diff-sbs-document-editor");
@@ -867,7 +1345,7 @@ export class SideBySideDiffView extends ItemView {
     const targets = this.getChangeTargets();
     const nextIndex = getNextChangeIndex(
       [...targets.keys()],
-      this.activeChangeRowIndex,
+      this.isReading ? this.readingView?.activeRowIndex ?? null : this.activeChangeRowIndex,
       direction,
     );
     if (nextIndex === null) {
@@ -875,15 +1353,36 @@ export class SideBySideDiffView extends ItemView {
     }
     return this.focusChange(nextIndex);
   }
-  /** Activates and scrolls to a specific currently open change. */
-  focusChange(rowIndex: number): boolean {
+  /** Activates and scrolls to an open change, optionally transferring keyboard focus. */
+  focusChange(rowIndex: number, moveFocus = false): boolean {
     const targets = this.getChangeTargets();
-    if (!targets.has(rowIndex)) {
-      return false;
+    const target = targets.get(rowIndex)?.[0];
+    if (!target) return false;
+    const focused = this.contentEl.ownerDocument.activeElement;
+    this.selectChange(rowIndex, targets);
+    if (moveFocus || (focused?.closest(".file-diff-sbs-action-cell, .file-diff-sbs-reading-actions, .file-diff-sbs-group-actions") && focused.getClientRects().length === 0)) {
+      target.setAttribute("tabindex", "-1");
+      target.focus({ preventScroll: true });
     }
-    this.activeChangeRowIndex = rowIndex;
-    for (const [rowIndex, rowTargets] of targets) {
-      const isActive = rowIndex === this.activeChangeRowIndex;
+    target.scrollIntoView({ behavior: "smooth", block: "center", inline: "nearest" });
+    return true;
+  }
+  /** Updates the highlighted scope and its controls without moving the viewport. */
+  private selectChange(rowIndex: number | null, targets: Map<number, HTMLElement[]>): void {
+    if (this.readingView && this.isReading) {
+      this.readingView.activeRowIndex = rowIndex;
+      const target = rowIndex === null ? undefined : targets.get(rowIndex)?.[0];
+      const lines = target ? this.readingRowPositions.get(target)?.changeRows ?? [] : [];
+      // Keep the exact source line when entering its block. A new block starts at its first open line.
+      const activeLine = this.activeChangeRowIndex;
+      if (activeLine === null || !lines.includes(activeLine) || !this.openLinePositions.has(activeLine)) {
+        this.activeChangeRowIndex = lines.find(index => this.openLinePositions.has(index)) ?? null;
+      }
+    } else {
+      this.activeChangeRowIndex = rowIndex;
+    }
+    for (const [index, rowTargets] of targets) {
+      const isActive = index === rowIndex;
       for (const element of rowTargets) {
         element.toggleClass("file-diff-sbs-active-change", isActive);
         if (isActive) {
@@ -894,26 +1393,46 @@ export class SideBySideDiffView extends ItemView {
       }
     }
     this.updateChangePositionBadge(targets);
-    const target = targets.get(rowIndex)?.[0];
-    if (!target) {
-      return false;
-    }
-    target.scrollIntoView({ behavior: "smooth", block: "center", inline: "nearest" });
-    return true;
   }
-  /** Labels only the active frame with its position among currently open changes. */
+  /** Clicking a change reveals its controls while leaving text selection and links usable. */
+  private registerReviewSelection(grid: HTMLElement): void {
+    grid.addEventListener("click", event => {
+      const target = event.target as Element | null;
+      if (typeof target?.closest !== "function" || target.closest("a, button, input, select, textarea, label, [contenteditable='true']")) return;
+      const row = target.closest<HTMLElement>("[data-diff-change='true']");
+      const selection = grid.ownerDocument.getSelection();
+      if (!row || !grid.contains(row) || (selection && !selection.isCollapsed)) return;
+      const index = Number(row.dataset.diffRowIndex);
+      if (row.classList.contains("file-diff-sbs-active-change") || !Number.isInteger(index)) return;
+      const scroll = grid.parentElement;
+      const top = row.getBoundingClientRect().top;
+      this.selectChange(index, this.getChangeTargets());
+      if (scroll) scroll.scrollTop += row.getBoundingClientRect().top - top;
+    });
+  }
+  /** Labels the active frame using the same open line numbering in both modes. */
   private updateChangePositionBadge(targets = this.getChangeTargets()): void {
     this.changePositionBadge?.remove();
     this.changePositionBadge = null;
-    if (this.state.editRight || this.activeChangeRowIndex === null) return;
-    const position = [...targets.keys()].indexOf(this.activeChangeRowIndex);
-    const target = targets.get(this.activeChangeRowIndex)?.[0];
-    if (position < 0 || !target) return;
-    const current = position + 1;
-    const label = this.translate("view.changePosition", { current, total: targets.size });
+    const activeRowIndex = this.isReading ? this.readingView?.activeRowIndex ?? null : this.activeChangeRowIndex;
+    if (this.state.editRight || activeRowIndex === null) return;
+    const target = targets.get(activeRowIndex)?.[0];
+    if (!target) return;
+    const lines = this.isReading ? this.readingRowPositions.get(target)?.changeRows ?? [] : [activeRowIndex];
+    const positions = lines.flatMap(index => {
+      const position = this.openLinePositions.get(index);
+      return position === undefined ? [] : [position];
+    });
+    const first = positions[0];
+    if (first === undefined) return;
+    const range = formatChangePositions(positions);
+    const total = this.openLinePositions.size;
+    const label = positions.length === 1
+      ? this.translate("view.changePosition", { current: first, total })
+      : this.translate("view.changePositionRange", { range, total });
     const badge = target.createSpan({
       cls: "file-diff-sbs-change-position",
-      text: `${String(current)}/${String(targets.size)}`
+      text: `${range}/${String(total)}`
     });
     badge.setAttribute("role", "img");
     badge.setAttribute("aria-label", label);
@@ -1463,7 +1982,6 @@ export class SideBySideDiffView extends ItemView {
   async applyGroupChange(startIndex: number, endIndex: number, direction: DiffDirection, action: "accept" | "keep-both" = "accept"): Promise<void> {
     if (this.state.mode !== "compare" && direction !== this.applyDirection) return;
     const scrollPosition = this.getScrollPosition();
-    const targetPosition = this.getChangeTargetPosition(startIndex);
     const leftPath = this.state.leftPath;
     const rightPath = this.state.rightPath;
     if (leftPath === null || rightPath === null) {
@@ -1486,9 +2004,11 @@ export class SideBySideDiffView extends ItemView {
       // Skip rows the user already resolved individually - "Accept all" must not silently
       // reverse a change they explicitly dismissed.
       const actionableIndexes = getActionableRowIndexes(rows, startIndex, endIndex, (row) => this.session.hasDismissedRow(getDiffRowKey(row)));
-      if (actionableIndexes.length === 0) {
+      const firstOpen = actionableIndexes[0];
+      if (firstOpen === undefined) {
         return;
       }
+      const targetPosition = this.getChangeTargetPosition(firstOpen);
       const leftToRight = direction === "left-to-right";
       const targetFile = leftToRight ? rightFile : leftFile;
       if (!(targetFile instanceof TFile) && targetFile.handle === null) return;
@@ -1497,16 +2017,7 @@ export class SideBySideDiffView extends ItemView {
       if (action === "keep-both") {
         if (!this.session.stageKeepBoth(targetFile.path, targetContent, targetBaseline, actionableIndexes)) return;
       } else {
-        // Apply in reverse order so later splices do not move earlier target indexes.
-        let leftLines = splitLines(leftContent);
-        let rightLines = splitLines(rightContent);
-        for (let position = actionableIndexes.length - 1; position >= 0; position -= 1) {
-          const rowIndex = actionableIndexes[position];
-          const row = rowIndex === undefined ? undefined : rows[rowIndex];
-          if (!row) continue;
-          ({ leftLines, rightLines } = applyAlignedRowChange(leftLines, rightLines, row, direction));
-        }
-        this.session.stageChange(targetFile.path, joinLines(leftToRight ? rightLines : leftLines, targetContent), targetBaseline, actionableIndexes);
+        this.stageAlignedChanges(targetFile.path, targetContent, targetBaseline, rows, actionableIndexes, direction);
       }
       await this.renderDiff(scrollPosition);
       this.showReviewFeedback("notice.staged");
@@ -1518,6 +2029,15 @@ export class SideBySideDiffView extends ItemView {
       console.error("Side-by-Side Diff: Could not stage the change block.", error);
       showStatusNotice(this.translate("notice.changeFailed"), "error");
     }
+  }
+  /** Stages a set of aligned line changes as one undo step without writing either file. */
+  private stageAlignedChanges(path: string, content: string, baseline: string, rows: readonly IndexedDiffRow[], indexes: readonly number[], direction: DiffDirection): void {
+    const selected = indexes.flatMap(index => {
+      const row = rows[index];
+      return row ? [row] : [];
+    });
+    const targetLines = applyAlignedTargetChanges(splitLines(content), selected, direction);
+    this.session.stageChange(path, joinLines(targetLines, content, true), baseline, indexes);
   }
   /** Shows a short error message inside the view. */
   renderMessage(message: string): void {
@@ -1595,7 +2115,7 @@ export class SideBySideDiffView extends ItemView {
     }
   }
   /** Builds toolbar, file headers and the aligned diff rows. */
-  buildLayout(leftFile: ComparisonFile, rightFile: ComparisonFile, leftLines: string[], rightLines: string[]): void {
+  buildLayout(leftFile: ComparisonFile, rightFile: ComparisonFile, leftLines: string[], rightLines: string[], readingContent: ReadingContent | null = null): void {
     const targetPath = this.targetPath;
     const pending = this.session.getPendingChanges().find(change => change.path === targetPath);
     const savedTarget = targetPath === null ? undefined : this.session.getSaveBaseline(targetPath);
@@ -1611,6 +2131,12 @@ export class SideBySideDiffView extends ItemView {
     const rows = this.state.editRight
       ? createComparisonModelFromLines(leftLines, rightLines, this.comparisonOptions).rows
       : this.session.getReviewRows(leftLines, rightLines, this.comparisonOptions, this.applyDirection);
+    this.openLinePositions = new Map();
+    if (!this.state.editRight) {
+      for (const index of rows.keys()) {
+        if (this.session.getReviewStatus(index) === "open") this.openLinePositions.set(index, this.openLinePositions.size + 1);
+      }
+    }
     const changedRows = rows.filter((row) => !row.equal);
     const counts = this.getReviewCounts();
     const visibleChangedCount = counts.open;
@@ -1734,6 +2260,9 @@ export class SideBySideDiffView extends ItemView {
       summaryEl.setAttribute("aria-label", this.translate("view.review.summaryLabel"));
     }
     const navigation = reviewNavigation.createDiv({ cls: "file-diff-sbs-navigation" });
+    if (!this.state.editRight && isVaultMarkdown(leftFile) && isVaultMarkdown(rightFile)) {
+      this.buildReadingViewToggle(navigation);
+    }
     const previousChangeButton = navigation.createEl("button", { cls: "clickable-icon" });
     previousChangeButton.setAttribute("aria-label", this.translate("actions.previousChange"));
     setTooltip(previousChangeButton, this.translate("actions.previousChangeTitle"));
@@ -1749,6 +2278,11 @@ export class SideBySideDiffView extends ItemView {
     nextChangeButton.addEventListener("click", () => { this.navigateChange("next"); });
     this.nextChangeButton = nextChangeButton;
     const scroll = root.createDiv({ cls: "file-diff-sbs-scroll" });
+    if (readingContent && this.readingView && isVaultMarkdown(leftFile) && isVaultMarkdown(rightFile)) {
+      this.updateChangeNavigationState();
+      this.buildReadingContent(root, scroll, leftFile, rightFile, readingContent, rows);
+      return;
+    }
     const grid = scroll.createDiv({
       cls: this.state.editRight ? "file-diff-sbs-edit-grid" : "file-diff-sbs-grid"
     });
@@ -1757,6 +2291,7 @@ export class SideBySideDiffView extends ItemView {
       this.updateChangeNavigationState();
       return;
     }
+    this.registerReviewSelection(grid);
     const changeGroups = new Map(groupChangeRows(rows).map((group) => [group.startIndex, group]));
     let index = 0;
     while (index < rows.length) {
@@ -1971,8 +2506,15 @@ export class SideBySideDiffView extends ItemView {
   }
   /** Enables navigation buttons only when the rendered comparison has a change. */
   updateChangeNavigationState(): void {
-    this.updateChangePositionBadge();
-    const hasChanges = !this.state.editRight && this.contentEl.querySelector("[data-diff-change='true']") !== null;
+    const targets = this.state.editRight ? new Map<number, HTMLElement[]>() : this.getChangeTargets();
+    const hasChanges = targets.size > 0;
+    if (hasChanges) {
+      const current = this.isReading ? this.readingView?.activeRowIndex ?? null : this.activeChangeRowIndex;
+      const next = current !== null && targets.has(current) ? current : getNextChangeIndex([...targets.keys()], current, "next");
+      this.selectChange(next, targets);
+    } else {
+      this.updateChangePositionBadge(targets);
+    }
     if (this.previousChangeButton) {
       this.previousChangeButton.disabled = !hasChanges;
     }
@@ -2169,18 +2711,13 @@ export class SideBySideDiffView extends ItemView {
       reject: () => { void this.dismissRow(row, rowIndex); }
     });
   }
-  /** Triggers the existing accept or ignore action for the highlighted row. */
+  /** Runs the same action as the highlighted line or block's review button. */
   handleActiveChangeAction(action: "accept" | "reject"): boolean {
     if (this.state.editRight) {
       return false;
     }
-    const activeRow = this.contentEl.querySelector<HTMLElement>(".file-diff-sbs-row.file-diff-sbs-active-change[data-diff-change='true']");
-    if (!activeRow) {
-      return false;
-    }
-    const rowIndex = Number(activeRow.dataset.diffRowIndex);
-    const rowActions = this.changeActions.get(rowIndex);
-    const actionHandler = rowActions?.[action];
+    const rowIndex = this.isReading ? this.readingView?.activeRowIndex ?? null : this.activeChangeRowIndex;
+    const actionHandler = rowIndex === null ? undefined : this.changeActions.get(rowIndex)?.[action];
     if (!actionHandler) {
       return false;
     }
@@ -2198,7 +2735,8 @@ export class SideBySideDiffView extends ItemView {
   /** Ignores every changed row inside a bridged block at once. */
   async dismissGroup(rows: readonly IndexedDiffRow[], startIndex: number): Promise<void> {
     const scrollPosition = this.getScrollPosition();
-    const targetPosition = this.getChangeTargetPosition(startIndex);
+    const firstOpen = rows.findIndex(row => !row.equal && !this.session.hasDismissedRow(getDiffRowKey(row)));
+    const targetPosition = firstOpen < 0 ? null : this.getChangeTargetPosition(startIndex + firstOpen);
     const rowKeys = rows.filter((row) => !row.equal).map((row) => getDiffRowKey(row));
     this.session.dismissRows(rowKeys);
     await this.renderDiff(scrollPosition);
@@ -2220,20 +2758,22 @@ export class SideBySideDiffView extends ItemView {
       this.reviewFeedbackEl.textContent = this.translate(key);
     }
   }
-  /** Moves to the next open change after accepting or ignoring one when enabled. */
+  /** Advances after a review decision and restores keyboard focus in Read-Mode. */
   advanceAfterResolvedChange(resolvedPosition: number | null): void {
+    const reading = this.isReading;
     const targetIndexes = [...this.getChangeTargets().keys()];
     const nextPosition = getAutoAdvanceTargetPosition(
       targetIndexes.length,
       resolvedPosition,
-      this.plugin.settings.autoAdvanceAfterChange,
+      reading || this.plugin.settings.autoAdvanceAfterChange,
     );
     if (nextPosition === null) {
       return;
     }
     const nextIndex = targetIndexes[nextPosition];
     if (nextIndex !== undefined) {
-      this.focusChange(nextIndex);
+      const moveFocus = reading && this.app.workspace.getActiveViewOfType(SideBySideDiffView) === this;
+      this.focusChange(nextIndex, moveFocus);
     }
   }
   /** Renders one side of a diff row. */
@@ -2241,10 +2781,11 @@ export class SideBySideDiffView extends ItemView {
     const cell = parent.createDiv({ cls: `file-diff-sbs-cell file-diff-sbs-${rowType}` });
     cell.dataset.side = side;
     cell.dataset.present = String(value !== null);
-    cell.dataset.role = side === (this.applyDirection === "left-to-right" ? "right" : "left") ? "target" : "source";
+    const isSource = side === (this.applyDirection === "left-to-right" ? "left" : "right");
+    cell.dataset.role = isSource ? "source" : "target";
     // Structural row types stay positional; review colors describe the planned merge instead.
-    const sourceSide = this.applyDirection === "left-to-right" ? "left" : "right";
-    cell.dataset.diffOperation = rowType === "equal" || value === null ? "none" : side === sourceSide ? "insert" : "delete";
+    cell.dataset.diffOperation = rowType === "equal" || value === null ? "none"
+      : isSource ? "insert" : rowType === "changed" ? "replace" : "delete";
     const lineNumber = cell.createSpan({ cls: "file-diff-sbs-line-number" });
     lineNumber.textContent = value === null ? "" : String(lineNumberValue);
     const code = cell.createSpan({ cls: "file-diff-sbs-code" });
@@ -2278,6 +2819,9 @@ export class SideBySideDiffView extends ItemView {
     this.activeChangeRowIndex = null;
     this.session.clearSaveBaselines();
     const nextState = swapDiffViewState(this.viewState);
+    if (this.readingView && nextState.leftPath !== null && nextState.rightPath !== null) {
+      this.readingView = { ...this.readingView, leftPath: nextState.leftPath, rightPath: nextState.rightPath, activeRowIndex: null };
+    }
     await this.setState(nextState, { history: false });
   }
   /** Confirms how transient comparison changes should be handled before swapping the panes. */

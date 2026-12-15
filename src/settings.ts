@@ -1,7 +1,7 @@
 import { PluginSettingTab, Setting, requireApiVersion } from "obsidian";
 import type { App, SettingDefinitionItem } from "obsidian";
 import type FileDiffSideBySidePlugin from "./main";
-import { DEFAULT_SETTINGS, isDiffDirection, isLanguagePreference, sanitizeCopySuffix } from "./settings-model";
+import { DEFAULT_SETTINGS, isComparisonViewMode, isDiffDirection, isLanguagePreference, sanitizeCopySuffix } from "./settings-model";
 import { createAboutDetails } from "./about-modal";
 import { isDiffLayout } from "./diff-layout";
 
@@ -88,6 +88,19 @@ export class FileDiffSettingsTab extends PluginSettingTab {
         }
       },
       {
+        name: this.plugin.translate("settings.viewMode.name"),
+        desc: this.plugin.translate("settings.viewMode.description"),
+        control: {
+          type: "dropdown",
+          key: "defaultViewMode",
+          defaultValue: DEFAULT_SETTINGS.defaultViewMode,
+          options: {
+            source: this.plugin.translate("actions.leaveReadingView"),
+            read: this.plugin.translate("actions.readingView")
+          }
+        }
+      },
+      {
         name: this.plugin.translate("settings.autoAdvance.name"),
         desc: this.plugin.translate("settings.autoAdvance.description"),
         control: {
@@ -132,6 +145,8 @@ export class FileDiffSettingsTab extends PluginSettingTab {
       this.plugin.settings.defaultApplyDirection = value;
     } else if (key === "defaultLayout" && isDiffLayout(value)) {
       this.plugin.settings.defaultLayout = value;
+    } else if (key === "defaultViewMode" && isComparisonViewMode(value)) {
+      this.plugin.settings.defaultViewMode = value;
     } else if (key === "alignMarkdownByHeadings" && typeof value === "boolean") {
       this.plugin.settings.alignMarkdownByHeadings = value;
     } else if (key === "changeCopySuffix" && typeof value === "string" && this.validateSuffix(value) === undefined) {
@@ -186,6 +201,13 @@ export class FileDiffSettingsTab extends PluginSettingTab {
         .addOption("single-column", this.plugin.translate("view.layout.single-column"))
         .setValue(this.plugin.settings.defaultLayout).onChange(async (value) => {
           await this.setControlValue("defaultLayout", value);
+        });
+    });
+    new Setting(containerEl).setName(this.plugin.translate("settings.viewMode.name")).setDesc(this.plugin.translate("settings.viewMode.description")).addDropdown((dropdown) => {
+      dropdown.addOption("source", this.plugin.translate("actions.leaveReadingView"))
+        .addOption("read", this.plugin.translate("actions.readingView"))
+        .setValue(this.plugin.settings.defaultViewMode).onChange(async (value) => {
+          await this.setControlValue("defaultViewMode", value);
         });
     });
     new Setting(containerEl).setName(this.plugin.translate("settings.autoAdvance.name")).setDesc(this.plugin.translate("settings.autoAdvance.description")).addToggle((toggle) => {

@@ -6,7 +6,8 @@ import { obsidianPage } from "wdio-obsidian-service";
 
 const view = ".workspace-leaf.mod-active .file-diff-sbs-view";
 const root = `${view} .file-diff-sbs-root`;
-const layout = `${view} .file-diff-sbs-layout-button`;
+const layout = `${view} .file-diff-sbs-layout-switch`;
+const layoutOption = (preference: string) => `${layout} button[data-layout-option='${preference}']`;
 const progress = `${view} .file-diff-sbs-summary[role='status']`;
 const accept = `${view} button[aria-keyshortcuts='Alt+ArrowRight']`;
 const ignore = `${view} button[aria-keyshortcuts='Alt+ArrowLeft']`;
@@ -21,13 +22,11 @@ async function chooseFile(name: string): Promise<void> {
   await expect($(".prompt-input")).not.toExist();
 }
 
-/** Chooses a preference using only the visible three-state button. */
+/** Chooses a preference from the visible layout segments. */
 async function chooseLayout(preference: string): Promise<void> {
-  for (let step = 0; step < 3; step += 1) {
-    if (await $(layout).getAttribute("data-layout-preference") === preference) return;
-    await $(layout).click();
-  }
+  await $(layoutOption(preference)).click();
   await expect($(layout)).toHaveAttribute("data-layout-preference", preference);
+  await expect($(layoutOption(preference))).toHaveAttribute("aria-pressed", "true");
 }
 
 /** Opens both vault files through the actual command and picker controls. */
@@ -125,34 +124,42 @@ describe("single-column layout in Obsidian", () => {
     await openComparison();
   });
 
-  it("cycles three icon-only layout preferences with mouse, Space and Enter", async () => {
+  it("selects and highlights all three layout segments with mouse, Space and Enter", async () => {
     const original = await saved("Original.md");
     const comparison = await saved("Comparison.md");
     await setWidth(390);
     await expect($(root)).toHaveAttribute("data-layout", "single-column");
     await expect($(layout)).toHaveAttribute("data-layout-preference", "auto");
-    await expect($(layout)).toHaveAttribute("aria-label", "Layout: Automatic. Switch to Side by side.");
+    await expect($(layout)).toHaveAttribute("aria-label", "Comparison layout");
+    await expect($(layoutOption("auto"))).toHaveAttribute("aria-label", "Automatic");
+    await expect($(layoutOption("auto"))).toHaveAttribute("aria-pressed", "true");
     const icons: string[] = [];
-    for (const key of ["click", " ", "Enter"]) {
+    for (const [preference, key] of [["side-by-side", "click"], ["single-column", " "], ["auto", "Enter"]] as const) {
+      const option = layoutOption(preference);
       icons.push(await browser.execute((selector) => {
         const button = document.querySelector(selector);
         const svg = button?.querySelector("svg");
         if (!button || !svg || !svg.querySelector("rect") || !svg.querySelector("path")) throw new Error("Layout vector icon missing");
         if (button.textContent !== "") throw new Error("The layout control must not render a text label");
         return svg.innerHTML;
-      }, layout));
-      if (key === "click") await $(layout).click();
-      else await browser.keys(key);
+      }, option));
+      if (key === "click") await $(option).click();
+      else {
+        await browser.execute(selector => document.querySelector<HTMLElement>(selector)?.focus(), option);
+        await browser.keys(key);
+      }
+      await expect($(option)).toHaveAttribute("aria-pressed", "true");
+      await expect($$(`${layout} button[aria-pressed='true']`)).toBeElementsArrayOfSize(1);
     }
     assert.equal(new Set(icons).size, 3, "Each preference has its own vector icon");
     await expect($(layout)).toHaveAttribute("data-layout-preference", "auto");
     await expect($(root)).toHaveAttribute("data-layout", "single-column");
     await setWidth(1024);
     await expect($(root)).toHaveAttribute("data-layout", "side-by-side");
-    await $(layout).click();
+    await chooseLayout("side-by-side");
     await expect($(layout)).toHaveAttribute("data-layout-preference", "side-by-side");
     await expect($(root)).toHaveAttribute("data-layout", "side-by-side");
-    await expect($(layout)).toHaveAttribute("aria-label", "Layout: Side by side. Switch to Single column.");
+    await expect($(layoutOption("side-by-side"))).toHaveAttribute("aria-label", "Side by side");
     await expect($(`${view} .file-diff-sbs-layout-select, ${view} .file-diff-sbs-layout-control`)).not.toExist();
     await expect($(save)).toBeDisabled();
     assert.equal(await saved("Original.md"), original);
@@ -161,8 +168,9 @@ describe("single-column layout in Obsidian", () => {
     const editor = `${view} .file-diff-sbs-document-editor`;
     await expect($(editor)).toBeDisplayed();
     await $(editor).click();
-    await $(layout).click();
+    await chooseLayout("single-column");
     await expect($(layout)).toHaveAttribute("data-layout-preference", "single-column");
+    await browser.execute(selector => document.querySelector<HTMLElement>(selector)?.focus(), layoutOption("auto"));
     await browser.keys("Enter");
     await expect($(layout)).toHaveAttribute("data-layout-preference", "auto");
     await expect($(save)).toBeDisabled();
@@ -184,9 +192,9 @@ describe("single-column layout in Obsidian", () => {
             const iconBounds = icon.getBoundingClientRect();
             return { width: bounds.width, height: bounds.height, iconWidth: iconBounds.width, iconHeight: iconBounds.height,
               saveHeight: save.getBoundingClientRect().height };
-          }, layout);
+          }, layoutOption(preference));
           const size = dimensions.saveHeight;
-          assert.deepEqual(dimensions, { width: size, height: size, iconWidth: size - 4, iconHeight: size - 4, saveHeight: size },
+          assert.deepEqual(dimensions, { width: size, height: size, iconWidth: size - 8, iconHeight: size - 8, saveHeight: size },
             `Layout ${preference}, container ${String(width)}, mobile styling ${String(mobile)}`);
           if (mobile) assert.ok(size >= 44);
         }
@@ -232,8 +240,9 @@ describe("single-column layout in Obsidian", () => {
             const root = document.querySelector(selector);
             if (!root) throw new Error("Comparison missing");
             const selectors = { save: ".file-diff-sbs-save-action", layout: ".file-diff-sbs-layout-button",
+              modeSwitch: ".file-diff-sbs-navigation .file-diff-sbs-reading-toggle",
               undo: "button[aria-keyshortcuts='Ctrl+Z']", next: "button[aria-keyshortcuts='Alt+ArrowDown']",
-              direction: ".file-diff-sbs-direction-button", row: ".file-diff-sbs-merge-button",
+              direction: ".file-diff-sbs-direction-button", row: ".file-diff-sbs-active-change .file-diff-sbs-merge-button",
               group: ".file-diff-sbs-group-button" };
             return Object.fromEntries(Object.entries(selectors).map(([key, selector]) => {
               const button = root.querySelector(selector);
@@ -249,6 +258,7 @@ describe("single-column layout in Obsidian", () => {
       assert.equal(baseline.row, mobile ? 44 : 32);
       assert.equal(baseline.group, mobile ? 44 : 32);
       assert.equal(baseline.layout, baseline.save);
+      assert.equal(baseline.modeSwitch, baseline.layout);
       if (mobile) assert.ok(Object.values(baseline).every(height => height >= 44));
     }
   });
@@ -296,7 +306,7 @@ describe("single-column layout in Obsidian", () => {
     await expect($(`${header} .file-diff-sbs-file-path`)).toBeDisplayed();
     await browser.execute((selector) => document.querySelector<HTMLButtonElement>(selector)?.focus(), swap);
     await setWidth(390);
-    await browser.waitUntil(async () => browser.execute((selector) => document.activeElement === document.querySelector(selector), layout));
+    await browser.waitUntil(async () => browser.execute((selector) => document.activeElement === document.querySelector(selector), `${layout} button[aria-pressed='true']`));
     await setWidth(720);
     await $(edit).click();
     const editor = `${view} .file-diff-sbs-document-editor`;
@@ -420,7 +430,7 @@ describe("single-column layout in Obsidian", () => {
           await Promise.all(buttons.flatMap(button => button.getAnimations().map(animation => animation.finished.catch(() => {}))));
         }, view);
         const styles = await browser.execute((selector) => {
-          const row = document.querySelector(`${selector} [data-diff-change='true'] .file-diff-sbs-action-cell`);
+          const row = document.querySelector(`${selector} .file-diff-sbs-active-change .file-diff-sbs-action-cell`);
           const group = document.querySelector(`${selector} .file-diff-sbs-group-actions`);
           if (!row || !group) throw new Error("Review actions missing");
           const describe = (parent: Element, action: string) => {
@@ -698,9 +708,9 @@ describe("single-column layout in Obsidian", () => {
       await expect($(progress)).toHaveText("Open: 2 · Accepted: 0 · Ignored: 0");
       assert.equal(await browser.execute((selector) => {
         const row = document.querySelector(`${selector} [data-diff-change='true']`);
-        return row?.firstElementChild?.getAttribute("data-role");
+        return row?.querySelector(":scope > .file-diff-sbs-cell")?.getAttribute("data-role");
       }, view), "target");
-      await browser.executeObsidianCommand("side-by-side-diff:next-change");
+      await $(`${view} [data-diff-change='true'] .file-diff-sbs-cell[data-present='true']`).click();
       await expect($(`${view} .file-diff-sbs-change-position`)).toHaveText("1/2");
       await $(accept).click();
       await $(ignore).click();

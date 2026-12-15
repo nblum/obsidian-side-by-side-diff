@@ -15,6 +15,15 @@ for implementation. Once shipped, update the feature reference and changelog and
 
 ## Next
 
+### Read-Mode for Markdown comparisons
+
+- **Status:** Implemented, pending release.
+- **Benefit:** Preview two formatted vault Markdown notes while reviewing their differences.
+- **Scope:** Compare aligned Markdown blocks with target-side insertion, removal, and replacement markers.
+  Accept and ignore mapped blocks with the same review decisions and undo history as in Source-Mode.
+- **Reference:** [Read-Mode requirements](FEATURES.md#source-mode-and-read-mode) and
+  [issue #6](https://github.com/nblum/obsidian-side-by-side-diff/issues/6).
+
 ### Review status and progress
 
 - **Status:** Implemented; pending release.
@@ -66,17 +75,6 @@ not a delivery sequence.
 - **Decisions:** Handle missing originals and multiple conflict copies; revalidate files before actions; decide
   when to offer moving a conflict copy to the trash. Finishing a review, especially after ignoring changes, does
   not establish that the files are identical. This remains a manual two-way merge without a shared ancestor.
-
-### Reading view for Markdown comparisons
-
-- **Benefit:** Review Markdown in a reading-oriented view and switch to editing when needed.
-- **Initial scope:** Add a reading/editing toggle to the side-by-side comparison. Evaluate a rendered Markdown
-  preview for formatted headings, lists, links, and other content.
-- **Decisions:** Clarify whether rendered Markdown is required; evaluate the requested default reading mode,
-  click-to-edit behavior, and return to reading on focus loss. Define how highlighting, alignment, and pending
-  changes behave during transitions while preserving explicit saving.
-- **Issue:** [#6 — Reading view for Markdown comparisons](https://github.com/nblum/obsidian-side-by-side-diff/issues/6),
-  including the requester's clarification about switching modes on focus changes.
 
 ### Explicit read-only comparison
 

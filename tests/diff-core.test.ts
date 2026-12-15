@@ -150,6 +150,7 @@ test("joining normalized lines preserves the target line-ending style", () => {
 	assert.equal(joinLines(["A", "B"], "A\r\nB\r\n"), "A\r\nB\r\n");
 	assert.equal(joinLines(["A", "B"], "A\rB"), "A\rB");
 	assert.equal(joinLines(["A", "B"], "A\nB"), "A\nB");
+	assert.equal(joinLines(["A", ""], "A\r\nB", true), "A\r\n\r\n");
 });
 
 test("visual alignment gaps are not written as additional file lines", () => {

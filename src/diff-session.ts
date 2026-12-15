@@ -142,11 +142,7 @@ export class DiffSession {
 		const reviewSnapshot = this.snapshotReview();
 		if (!this.review.keepBoth(indexes)) return false;
 		const lines = this.review.getTargetLines();
-		let content = joinLines(lines, currentContent);
-		// A literal final blank line needs its own terminator, even in a previously unterminated target.
-		if (lines.at(-1) === "" && !/(?:\r\n|\r|\n)$/.test(currentContent)) {
-			content += currentContent.match(/\r\n|\r|\n/)?.[0] ?? "\n";
-		}
+		const content = joinLines(lines, currentContent, true);
 		captureSaveBaseline(this.saveBaselines, path, baseline);
 		this.undoStack.push({ type: "stage", path, previousContent: this.pendingContents.get(path), reviewSnapshot });
 		this.pendingContents.set(path, content);

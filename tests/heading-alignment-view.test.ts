@@ -37,12 +37,20 @@ class EditorElement {
 	classes = new Set<string>();
 	classList = { contains: (value: string) => this.classes.has(value) };
 	ownerDocument = { defaultView: null };
+	disabled = false;
+	nodeType = 1;
+	localName = "div";
 	private ownText = "";
 	handlers = new Map<string, () => void>();
 	get textContent(): string { return this.ownText + this.children.map(child => child.textContent).join(""); }
 	set textContent(value: string) { this.ownText = value; this.children = []; }
 	get innerText(): string { return this.textContent; }
-	createEl(_tag: string, options: { cls?: string; text?: string } = {}): EditorElement { return this.createSpan(options); }
+	get childNodes(): EditorElement[] { return this.children; }
+	createEl(tag: string, options: { cls?: string; text?: string } = {}): EditorElement {
+		const element = this.createSpan(options);
+		element.localName = tag;
+		return element;
+	}
 	createDiv(options: { cls?: string; text?: string } = {}): EditorElement { return this.createSpan(options); }
 	createSpan(options: { cls?: string; text?: string } = {}): EditorElement {
 		const child = new EditorElement();
@@ -52,16 +60,28 @@ class EditorElement {
 		return child;
 	}
 	addClass(...classes: string[]): void { classes.forEach(value => this.classes.add(value)); }
+	append(...children: EditorElement[]): void { this.children.push(...children); }
+	remove(): void {}
 	empty(): void { this.children = []; this.textContent = ""; }
 	setAttribute(): void {}
+	getAttribute(): null { return null; }
+	focus(): void {}
 	addEventListener(event: string, callback: () => void): void { this.handlers.set(event, callback); }
 	instanceOf(type: typeof EditorElement): boolean { return this instanceof type; }
+	querySelectorAll(selector: string): EditorElement[] {
+		return this.children.flatMap(child => [
+			...(child.classes.has(selector.slice(1)) ? [child] : []),
+			...child.querySelectorAll(selector)
+		]);
+	}
 	querySelector(selector: string): EditorElement | null {
 		return this.children.find(child => child.classes.has(selector.slice(1)))
 			?? this.children.map(child => child.querySelector(selector)).find(Boolean) ?? null;
 	}
 }
 
+class TestRenderComponent {}
+const markdownRenders: { content: string; path: string; pane: EditorElement; component: TestRenderComponent; finish: () => void }[] = [];
 const renderedIcons = new WeakMap<object, string>();
 const renderedTooltips = new WeakMap<object, string>();
 const notices: string[] = [];
@@ -83,7 +103,15 @@ runInNewContext(output.text, {
 		if (name.startsWith("node:")) return createRequire(import.meta.url)(name);
 		assert.equal(name, "obsidian");
 		return {
-			ItemView: class { async setState() {} },
+			ItemView: class {
+				addChild<T>(child: T): T { return child; }
+				async setState() {}
+			},
+			Component: TestRenderComponent,
+			MarkdownRenderer: {
+				render: (_app: unknown, content: string, pane: EditorElement, path: string, component: TestRenderComponent) =>
+					new Promise<void>(finish => { markdownRenders.push({ content, path, pane, component, finish }); })
+			},
 			Notice: class { constructor(message: string) { notices.push(message); } },
 			Modal: class {}, SuggestModal: class {}, TFile: TestFile, FileSystemAdapter: class {},
 			setIcon: (element: object, icon: string) => { renderedIcons.set(element, icon); },
@@ -165,6 +193,75 @@ test("the original preview before comparison selection uses neutral comparison c
 		assert.equal(code?.dataset.diffSide, "left");
 		assert.equal(code?.dataset.diffPresent, "true", "empty lines in the original are actual content");
 	}
+});
+
+test("opening in Read-Mode renders literal staged content and disposes superseded renders", async () => {
+	const { view, session, settings, leftFile, rightFile } = createView([""], [""], true, "MD");
+	settings.defaultViewMode = "read";
+	const original = "# Original\n\nHard break  \n";
+	const staged = "# Staged\r\n\r\nKeep this  \r\n";
+	session.stageChange(rightFile.path, staged, "Saved target\r\n");
+	const disposed: TestRenderComponent[] = [];
+	const leafContent = new EditorElement();
+	Object.assign(view, {
+		contentEl: leafContent,
+		changeActions: new Map(),
+		renderDiff: module.exports.SideBySideDiffView.prototype.renderDiff,
+		removeChild: (component: TestRenderComponent) => { disposed.push(component); },
+	});
+	const stored = { leftContent: original, rightContent: "Saved target\r\n" };
+	await view.renderDiff(null, stored);
+	const [firstLeft, firstRight] = markdownRenders.splice(0);
+	assert.ok(firstLeft && firstRight);
+	assert.equal(firstLeft.path, leftFile.path);
+	assert.equal(firstLeft.content, original);
+	assert.equal(firstRight.path, rightFile.path);
+	assert.equal(firstRight.content, staged);
+	assert.equal(firstLeft.component, firstRight.component);
+	const staleTask = firstRight.pane.createEl("input", { cls: "task-list-item-checkbox" });
+
+	await view.renderDiff(null, stored);
+	assert.deepEqual(disposed, [firstRight.component]);
+	const [currentLeft, currentRight] = markdownRenders.splice(0);
+	assert.ok(currentLeft && currentRight);
+	assert.notEqual(currentRight.component, firstRight.component);
+	const currentTask = currentRight.pane.createEl("input", { cls: "task-list-item-checkbox" });
+	firstLeft.finish();
+	firstRight.finish();
+	currentLeft.finish();
+	currentRight.finish();
+	await Promise.resolve();
+	await Promise.resolve();
+	assert.equal(staleTask.disabled, false);
+	assert.equal(currentTask.disabled, true);
+	assert.ok(leafContent.querySelector(".file-diff-sbs-comparison-header"));
+	assert.ok(leafContent.querySelector(".file-diff-sbs-file-edit-button"));
+	assert.equal(session.getSaveBaseline(rightFile.path), stored.rightContent);
+
+	await view["toggleReadingView"]();
+	await view.renderDiff(null, stored);
+	assert.deepEqual(disposed, [firstRight.component, currentRight.component]);
+	assert.equal(markdownRenders.length, 0);
+	assert.equal(session.undo(), true);
+	assert.equal(session.hasPendingChanges(), false);
+});
+
+test("renaming a compared note migrates the reading selection, staged contents, and undo", () => {
+	const { view, session, leftFile, rightFile } = createView(["Incoming"], ["Saved target"]);
+	const oldPath = rightFile.path;
+	Object.assign(view, {
+		readingView: { leftPath: leftFile.path, rightPath: oldPath, enabled: true, activeRowIndex: 2 },
+	});
+	session.stageChange(oldPath, "Incoming", "Saved target");
+	rightFile.path = "Folder/Renamed.md";
+	view.handleRename(rightFile as unknown as TFile, oldPath);
+	assert.equal(view["readingView"]?.rightPath, rightFile.path);
+	assert.equal(view["readingView"]?.activeRowIndex, 2);
+	assert.equal(view["readingView"]?.enabled, true);
+	assert.equal(session.getDisplayedContent(rightFile.path, "Saved target"), "Incoming");
+	assert.equal(session.getSaveBaseline(rightFile.path), "Saved target");
+	assert.equal(session.undo(), true);
+	assert.equal(session.getDisplayedContent(rightFile.path, "Saved target"), "Saved target");
 });
 
 test("real single-row and grouped view actions reuse the displayed alignment after a setting change", async () => {
@@ -651,8 +748,8 @@ test("row buttons and keyboard acceptance use the displayed direction and target
 	const directions: string[] = [];
 	Object.assign(view, {
 		changeActions: new Map(),
+		activeChangeRowIndex: 0,
 		applyRowChange: (_index: number, direction: string) => { directions.push(direction); return Promise.resolve(); },
-		contentEl: { querySelector: () => ({ dataset: { diffRowIndex: "0" } }) }
 	});
 	view.buildActionCell({ createDiv: () => cell } as unknown as HTMLElement, rendered[0]!, 0);
 	assert.equal(buttons[0]!.text, "←");
@@ -662,7 +759,45 @@ test("row buttons and keyboard acceptance use the displayed direction and target
 	assert.deepEqual(directions, ["right-to-left", "right-to-left"]);
 });
 
-test("comparison highlights distinguish incoming source content from content removed from the target", async () => {
+test("Read-Mode buttons use the same decision icons and labels in either merge direction", () => {
+	const { view } = createView(["old"], ["new"]);
+	for (const direction of ["left-to-right", "right-to-left"] as const) {
+		const row = new EditorElement();
+		const decisions: string[] = [];
+		view["buildReadingActions"](row as unknown as HTMLElement, direction, [], {
+			accept: () => { decisions.push("accept"); },
+			reject: () => { decisions.push("ignore"); }
+		});
+		const actions = row.querySelector(".file-diff-sbs-reading-actions");
+		assert.equal(actions?.dataset.targetSide, direction === "left-to-right" ? "right" : "left");
+		const buttons = row.querySelectorAll(".file-diff-sbs-group-button");
+		assert.deepEqual(buttons.map(button => button.textContent), ["actions.acceptRow", "actions.ignoreRow"]);
+		assert.deepEqual(buttons.map(button => renderedIcons.get(button.children[0]!)), ["check", "x"]);
+		for (const button of buttons) button.handlers.get("click")?.();
+		assert.deepEqual(decisions, ["accept", "ignore"]);
+	}
+});
+
+test("keyboard review dispatches only the active Read-Mode block action", () => {
+	const { view, leftFile, rightFile } = createView(["old"], ["new"]);
+	const decisions: string[] = [];
+	Object.assign(view, {
+		activeChangeRowIndex: 1,
+		readingView: { leftPath: leftFile.path, rightPath: rightFile.path, enabled: true, activeRowIndex: 4 },
+		contentEl: { querySelector: () => null },
+		changeActions: new Map([
+			[1, { accept: () => { decisions.push("source"); }, reject: () => { decisions.push("source"); } }],
+			[4, { accept: () => { decisions.push("accept block"); }, reject: () => { decisions.push("ignore block"); } }],
+		]),
+	});
+	assert.equal(view.handleActiveChangeAction("accept"), true);
+	assert.equal(view.handleActiveChangeAction("reject"), true);
+	Object.assign(view, { readingView: { enabled: true, activeRowIndex: 5 } });
+	assert.equal(view.handleActiveChangeAction("accept"), false);
+	assert.deepEqual(decisions, ["accept block", "ignore block"]);
+});
+
+test("comparison highlights distinguish incoming content, target deletions and target replacements", async () => {
 	/** Captures the real renderer's cell metadata without substituting its color decisions. */
 	function element() {
 		return {
@@ -676,7 +811,7 @@ test("comparison highlights distinguish incoming source content from content rem
 		[["same"], ["same"]],
 		[["keep", "incoming"], ["keep"]],
 		[["keep"], ["keep", "outgoing"]],
-		[["keep", "old words"], ["keep", "new words"]],
+		[["| Access question | One day | Host |"], ["| Access question | Two days | Host |"]],
 		[[""], []],
 		[[], [""]]
 	]) {
@@ -690,7 +825,8 @@ test("comparison highlights distinguish incoming source content from content rem
 					const value = row[side];
 					view.buildCell({ createDiv: () => cell } as unknown as HTMLElement, value, row[side === "left" ? "right" : "left"], row[side === "left" ? "leftLineNumber" : "rightLineNumber"], side, row.type, row[side === "left" ? "leftInlineTokens" : "rightInlineTokens"]);
 					const sourceSide = direction === "left-to-right" ? "left" : "right";
-					const expected = row.equal || value === null ? "none" : side === sourceSide ? "insert" : "delete";
+					const expected = row.equal || value === null ? "none"
+						: side === sourceSide ? "insert" : row.type === "changed" ? "replace" : "delete";
 					assert.equal(cell.dataset.diffOperation, expected, `${direction}: ${side} ${String(value)}`);
 				}
 			}
@@ -699,7 +835,7 @@ test("comparison highlights distinguish incoming source content from content rem
 	}
 });
 
-test("compact header keeps save/menu on top, swap above direction, and edit exclusively beside the target", async () => {
+test("keeps save and menu on top, mode switching beside navigation and edit beside the target", async () => {
 	/** Records control ancestry and dispatches the real view's registered click handlers. */
 	class LayoutElement {
 		children: LayoutElement[] = [];
@@ -746,7 +882,12 @@ test("compact header keeps save/menu on top, swap above direction, and edit excl
 	const top = root.find("file-diff-sbs-toolbar-actions");
 	assert.ok(top);
 	assert.equal(top.children.length, 3);
-	assert.ok(top.children[0]?.classes.has("file-diff-sbs-layout-button"));
+	const layout = top.children[0];
+	assert.ok(layout);
+	assert.ok(layout.classes.has("file-diff-sbs-layout-switch"));
+	assert.equal(layout.attributes.get("role"), "group");
+	assert.deepEqual(layout.children.map(option => option.attributes.get("data-layout-option")), ["auto", "side-by-side", "single-column"]);
+	assert.deepEqual(layout.children.map(option => option.attributes.get("aria-pressed")), ["true", "false", "false"]);
 	assert.ok(top.children[1]?.classes.has("file-diff-sbs-save-action"));
 	assert.equal(top.children[2]?.attributes.get("aria-label"), "actions.fileMenu");
 	const center = root.find("file-diff-sbs-direction");
@@ -783,10 +924,12 @@ test("compact header keeps save/menu on top, swap above direction, and edit excl
 	assert.ok(reviewNavigation?.children[0]?.classes.has("file-diff-sbs-summary"));
 	assert.ok(reviewNavigation?.children[1]?.classes.has("file-diff-sbs-navigation"));
 	const navigation = root.find("file-diff-sbs-navigation");
-	assert.deepEqual(navigation?.children.map(button => button.attributes.get("aria-label")), ["actions.previousChange", "actions.nextChange"]);
+	assert.deepEqual(navigation?.children.map(button => button.attributes.get("aria-label")), ["actions.readingView", "actions.previousChange", "actions.nextChange"]);
 	assert.ok(navigation?.children.every(button => button.text === ""));
-	assert.deepEqual(navigation?.children.map(button => renderedIcons.get(button)), ["arrow-up", "arrow-down"]);
-	assert.deepEqual(navigation?.children.map(button => renderedTooltips.get(button)), ["actions.previousChangeTitle", "actions.nextChangeTitle"]);
+	assert.equal(navigation?.children[0]?.attributes.get("aria-pressed"), "false");
+	assert.deepEqual(navigation?.children[0]?.children.map(icon => renderedIcons.get(icon)), ["code", "book-open"]);
+	assert.deepEqual(navigation?.children.slice(1).map(button => renderedIcons.get(button)), ["arrow-up", "arrow-down"]);
+	assert.deepEqual(navigation?.children.map(button => renderedTooltips.get(button)), ["actions.readingView", "actions.previousChangeTitle", "actions.nextChangeTitle"]);
 
 });
 
@@ -1077,7 +1220,7 @@ test("pending target text stays distinct from open diff backgrounds when the sou
 });
 
 
-test("only the active change receives a position badge, updated after navigation, resolution and editing", () => {
+test("only the active change receives a position badge based on open lines in either mode", async () => {
 	/** Captures the frame and badge lifecycle without substituting the view's position logic. */
 	function frame() {
 		const badges: { text: string; remove(): void; setAttribute(): void }[] = [];
@@ -1093,28 +1236,70 @@ test("only the active change receives a position badge, updated after navigation
 	}
 	const frames = [frame(), frame(), frame()];
 	const targets = new Map(frames.map((row, index) => [index * 3 + 1, [row as unknown as HTMLElement]]));
-	const { view } = createView(["new"], ["old"]);
+	const note = (version: string) => ["A", `${version} 1`, "B", "C", `${version} 2`, "D", "E", `${version} 3`];
+	const left = note("new");
+	const right = note("old");
+	const { view, session, rendered, leftFile, rightFile } = createView(left, right);
+	const { getDiffRowKey } = await import("../src/diff-core.ts");
+	const resolve = (index: number) => {
+		session.dismissRow(getDiffRowKey(rendered[index]!));
+		targets.delete(index);
+		view.buildLayout(leftFile as unknown as TFile, rightFile as unknown as TFile, left, right);
+	};
+	Object.assign(view.contentEl, { ownerDocument: { activeElement: null } });
 	Object.assign(view, {
 		getChangeTargets: () => targets,
-		contentEl: { querySelector: () => targets.size > 0 ? {} : null },
 		updateChangeNavigationState: module.exports.SideBySideDiffView.prototype.updateChangeNavigationState,
 		advanceAfterResolvedChange: module.exports.SideBySideDiffView.prototype.advanceAfterResolvedChange
 	});
+	view.updateChangeNavigationState();
+	assert.deepEqual(frames.map(row => row.badges.map(badge => badge.text)), [["1/3"], [], []]);
 	assert.equal(view.focusChange(4), true);
 	assert.deepEqual(frames.map(row => row.badges.map(badge => badge.text)), [[], ["2/3"], []]);
+	const block = frame();
+	const unmappedBlock = frame();
+	Object.assign(view, {
+		readingView: { enabled: true, activeRowIndex: 12 },
+		readingRowPositions: new WeakMap([[block, { changeRows: [1, 4] }]]),
+		getChangeTargets: () => new Map([[12, [block]], [13, [unmappedBlock]]]),
+	});
+	view.updateChangeNavigationState();
+	assert.deepEqual(block.badges.map(badge => badge.text), ["1–2/3"]);
+	assert.equal(view.focusChange(13), true);
+	assert.deepEqual(unmappedBlock.badges, []);
+	assert.equal(view.focusChange(12), true);
+	assert.deepEqual(block.badges.map(badge => badge.text), ["1–2/3"]);
+	Object.assign(view, { readingView: null, getChangeTargets: () => targets });
 	assert.equal(view.focusChange(7), true);
 	assert.deepEqual(frames.map(row => row.badges.map(badge => badge.text)), [[], [], ["3/3"]]);
-	targets.delete(1);
-	view.updateChangeNavigationState();
+	resolve(1);
 	assert.deepEqual(frames.map(row => row.badges.map(badge => badge.text)), [[], [], ["2/2"]]);
-	targets.delete(7);
-	view.updateChangeNavigationState();
-	assert.ok(frames.every(row => row.badges.length === 0));
+	resolve(7);
+	assert.deepEqual(frames.map(row => row.badges.map(badge => badge.text)), [[], ["1/1"], []]);
 	view.advanceAfterResolvedChange(1);
 	assert.deepEqual(frames.map(row => row.badges.map(badge => badge.text)), [[], ["1/1"], []]);
 	Object.assign(view, { viewState: { ...view.state, editRight: true } });
 	view.updateChangeNavigationState();
 	assert.ok(frames.every(row => row.badges.length === 0));
+});
+
+test("Read-Mode advances and requests focus even when Source-Mode auto-advance is off", () => {
+	const { view, settings, leftFile, rightFile } = createView(["new"], ["old"]);
+	const calls: [number, boolean][] = [];
+	settings.autoAdvanceAfterChange = false;
+	Object.assign(view, {
+		readingView: { leftPath: leftFile.path, rightPath: rightFile.path, enabled: true, activeRowIndex: null },
+		app: { workspace: { getActiveViewOfType: () => view } },
+		getChangeTargets: () => new Map([[2, []], [9, []]]),
+		focusChange: (index: number, moveFocus: boolean) => { calls.push([index, moveFocus]); return true; },
+		advanceAfterResolvedChange: module.exports.SideBySideDiffView.prototype.advanceAfterResolvedChange,
+	});
+	view.advanceAfterResolvedChange(1);
+	view.advanceAfterResolvedChange(2);
+	assert.deepEqual(calls, [[9, true], [2, true]]);
+	Object.assign(view, { readingView: null });
+	view.advanceAfterResolvedChange(1);
+	assert.equal(calls.length, 2);
 });
 
 test("Keep both renders actual target/source text, stages one undo step and never reports different saved files as identical", async () => {
@@ -1194,7 +1379,7 @@ test("layout scroll anchoring follows the viewport when responsive headers chang
 	const root = {
 		dataset: { layout: "side-by-side" },
 		querySelector(selector: string): unknown {
-			if (selector === ".file-diff-sbs-layout-button") return { setAttribute: () => {} };
+			if (selector === ".file-diff-sbs-layout-switch") return null;
 			if (selector === ".file-diff-sbs-grid") return { dataset: {} };
 			return scroll;
 		},

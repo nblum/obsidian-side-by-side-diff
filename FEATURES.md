@@ -13,9 +13,10 @@ visible, can be reviewed and staged individually, and are written only through a
 ### Comparison view
 
 - In side-by-side mode, two different text files are displayed in sync on the left and right.
-- Changes are highlighted line by line and inline within changed lines. In comparison mode, green marks source
-  content to be inserted, and red marks target content to be removed or replaced. Both line and inline colors follow
-  the apply direction; alignment gaps and ignored changes stay neutral. Direct editing uses reference-versus-edited-content colors.
+- Changes are highlighted line by line and inline within changed lines. In Source-Mode, green marks incoming
+  source content, orange marks target content to replace, and red marks target content to delete. Line and inline
+  colors follow the apply direction. Alignment gaps and ignored changes stay neutral. Direct editing uses
+  reference-versus-edited-content colors.
 - In side-by-side mode, file text can be selected and copied directly. Selection stays in the pane where dragging
   starts and copies only that file's text, preserving real blank lines and excluding line numbers, review controls,
   the other file, and visual alignment gaps.
@@ -33,11 +34,19 @@ visible, can be reviewed and staged individually, and are written only through a
   a successful save or refresh. Save confirmations, errors, and conflicts retain their global notices.
 - `Next change` and `Previous change` navigate through changes and scroll the selected row into view.
 - The same navigation is available with `Alt+ArrowDown` and `Alt+ArrowUp`.
-- Only the active change frame shows a compact badge attached to its top border, such as `5/12`, identifying its
-  position among currently open changed rows. It follows button/keyboard navigation and automatic advance,
-  updates when open changes are resolved or restored, and disappears when no open row is active or during editing.
+- The first open change is highlighted when the comparison opens. Clicking a changed row or rendered block
+  selects it without scrolling to its center. Only the highlighted change shows its line or block actions in either mode.
+- In side-by-side Source-Mode, a centered dot in the action column marks each inactive open line, including
+  changed blank lines. Clicking the gutter at the dot selects the row and replaces the dot with its actions.
+- Only the active change frame shows a compact badge attached to its top border. It shows a single position
+  such as `5/20` for a line or a range such as `5–8/20` for a rendered block with multiple open lines. Gaps
+  between positions appear as separate ranges. Both modes count all open changed rows, including rows only visible
+  in Source-Mode. Returning to Source-Mode restores the previously selected line within the block or selects its
+  first open line if the block was selected in Read-Mode. The badge follows navigation and automatic advance, updates
+  when open changes are resolved or restored, and disappears when no mapped open row is active or during editing.
   The badge has a localized accessible name and tooltip and is excluded from copied and saved file text.
-- After accepting or ignoring a change, the view automatically advances to the next open change by default. This can be disabled in the settings.
+- After accepting or ignoring a line in Source-Mode, the view scrolls to the next open change by default. This can
+  be disabled in the settings. In Read-Mode, both actions always scroll to and focus the next open block.
 - Pane headers show the file name, vault-relative path, and `Original` / `Comparison` or `Proposal` identity.
   Original and Comparison labels follow their files when swapping. Separate Source and Target badges identify
   which file supplies changes and which will be changed. Direct editing identifies the editable target file.
@@ -71,13 +80,41 @@ visible, can be reviewed and staged individually, and are written only through a
   a vault text file is active. It opens the active file on the left and the clicked file on the right without a
   picker, even if the clicked file is not open in a tab. Folders and binary files are excluded.
 
+### Source-Mode and Read-Mode
+
+- New vault Markdown comparisons open in Source-Mode by default. The **View on open** setting can start them
+  in Read-Mode. The dropdown is available in both the current and legacy settings interfaces. Changing the
+  setting applies to new comparisons. Each open comparison keeps its selected mode while reviewing and swapping.
+- The **Read-Mode** button beside the change navigation arrows switches
+  to a formatted comparison of Markdown blocks rendered by Obsidian. Matching headings, paragraphs, lists, and code blocks align across
+  the columns, and replacements of the same type appear together.
+- The target follows the apply direction. It previews inserted blocks in green with a plus and marks
+  removals in red with a minus. Replacements have an orange tilde on the current target block and the
+  proposed block appears in the source. In single column, shared blocks and insertion previews appear once.
+- The headers identify each file and its role. Each block uses its note's vault path for resolving internal
+  links. Resolved links open in a separate tab, and task checkboxes show their state without editing the note.
+- The previews show the current staged or saved content for each note. Switching modes keeps the visible
+  passage and carries over the active change when it appears in both modes. Staged content, ignored decisions,
+  undo history, and the original save baseline survive the switch. The comparison header and toolbar stay in place.
+  Navigation moves between reviewable formatted changes. The existing undo, save, swap, and direction controls
+  work in Read-Mode. The target's edit button opens the editor and leaving edit mode returns to Read-Mode.
+  Renaming a compared note preserves the selected mode and the open review.
+- A highlighted block with verified source lines has **Accept** (checkmark) and **Ignore** (cross) buttons in the
+  footer of its frame.
+  Related adjacent blocks share a frame when one action covers them. Hovering over or focusing a button highlights
+  every block it affects. In single column, the footer follows both versions. Each action is undoable in one
+  step. Accepted content is staged and only written on save. Ignored blocks show their original contents and no longer
+  count as open. Decisions carry between modes, and invisible or unmapped changes remain available in Source-Mode.
+  Blocks that depend on changed link definitions outside their source range show a Source-Mode hint. Variants staged
+  with **Keep both** remain visible without deletion markers or navigation stops.
+- The toolbar offers Read-Mode for two vault Markdown notes after both files are selected. Comparisons
+  involving an external file or a different text format use Source-Mode.
+
 ### Comparison layouts
 
-- An icon-only toolbar button cycles **Automatic → Side by side → Single column → Automatic**, with matching
-  vector icons for A, columns, and rows. No visible Layout label or dropdown is shown. A localized tooltip and
-  accessible label name the current and next preferences. Space/Enter activate the button, including during editing.
-  Its square button matches the Save button's device-specific height, retaining its dimensions across all
-  preferences and responsive layouts. The vector icon fills the button with a small inset.
+- The toolbar presents directly selectable **Automatic**, **Side by side**, and **Single column** segments with
+  A, column, and row icons. The active preference is highlighted and announced as pressed. Each option has a
+  localized label and tooltip, supports Space and Enter during review and editing, and matches Save's height.
   Automatic uses the comparison container width: single column below 720 CSS pixels, otherwise side by side. Fixed choices override
   width. Existing workspace states without a valid preference use the configured default.
 - Each comparison persists its preference independently; changing the default affects new comparisons. Swap and
@@ -214,7 +251,8 @@ visible, can be reviewed and staged individually, and are written only through a
   failed or conflicting saves keep it visible.
 - `×` resolves a difference without modifying either file. Both sides keep their actual text and line numbers,
   including source-only lines. The ignored row loses its highlights and review actions in either direction.
-- With a highlighted change, `Alt+ArrowRight` accepts it in the selected direction and `Alt+ArrowLeft` ignores it.
+- `Alt+ArrowRight` accepts the highlighted change in the selected direction and `Alt+ArrowLeft` ignores it.
+  In Read-Mode, the shortcuts apply to the same complete block or group as the footer buttons.
 - `Undo` (toolbar button or `Ctrl/Cmd+Z`) reverts the most recent accept or ignore action, whether it touched a
   single row or a whole block, as long as it has not been written to disk yet.
 - The undo history is cleared once its actions are saved, discarded, or the compared files are changed; undo entries

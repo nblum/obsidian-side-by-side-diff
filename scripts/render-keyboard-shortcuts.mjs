@@ -2,8 +2,8 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
 
-// Coordinates refer to the 1x `active-change.webp` capture (936 × 722). Adjust them when the captured layout moves.
-const EXPECTED_SIZE = { width: 936, height: 722 };
+// Coordinates refer to the 1x `active-change.webp` capture (936 × 684). Adjust them when the captured layout moves.
+const EXPECTED_SIZE = { width: 936, height: 684 };
 const FONT = "DejaVu Sans, Verdana, sans-serif";
 const KEY_FONT_SIZE = 11.5;
 const LABEL_FONT_SIZE = 11;
@@ -29,29 +29,29 @@ const CALLOUTS = [
     line: (pill) => [pill.right, 11, 767, 19],
   },
   {
-    target: [25, 165, 53, 189],
-    pill: { x: 68, y: 177, anchor: "left", label: "Undo", keys: ["Ctrl/Cmd", "Z"] },
-    line: (pill) => [56, 177, pill.left, 177],
+    target: [25, 168, 53, 192],
+    pill: { x: 68, y: 180, anchor: "left", label: "Undo", keys: ["Ctrl/Cmd", "Z"] },
+    line: (pill) => [56, 180, pill.left, 180],
   },
   {
-    target: [849, 165, 877, 189],
-    pill: { x: 856, y: 225, anchor: "right", keys: ["Alt", "↑"] },
-    line: (pill) => [831, pill.top, 863, 192],
+    target: [849, 168, 877, 192],
+    pill: { x: 856, y: 231, anchor: "right", keys: ["Alt", "↑"] },
+    line: (pill) => [831, pill.top, 863, 195],
   },
   {
-    target: [883, 165, 911, 189],
-    pill: { x: 862, y: 225, anchor: "left", keys: ["Alt", "↓"] },
-    line: (pill) => [890, pill.top, 897, 192],
+    target: [883, 168, 911, 192],
+    pill: { x: 862, y: 231, anchor: "left", keys: ["Alt", "↓"] },
+    line: (pill) => [890, pill.top, 897, 195],
   },
   {
-    target: [425, 375, 469, 407],
-    pill: { x: 416, y: 360, anchor: "right", label: "Accept", keys: ["Alt", "→"] },
-    line: (pill) => [pill.right, 360, 447, 372],
+    target: [425, 366, 469, 398],
+    pill: { x: 416, y: 351, anchor: "right", label: "Accept", keys: ["Alt", "→"] },
+    line: (pill) => [pill.right, 351, 447, 363],
   },
   {
-    target: [469, 375, 513, 407],
-    pill: { x: 526, y: 360, anchor: "left", label: "Ignore", keys: ["Alt", "←"] },
-    line: (pill) => [pill.left, 360, 491, 372],
+    target: [469, 366, 513, 398],
+    pill: { x: 526, y: 351, anchor: "left", label: "Ignore", keys: ["Alt", "←"] },
+    line: (pill) => [pill.left, 351, 491, 363],
   },
 ];
 

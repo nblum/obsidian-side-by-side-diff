@@ -124,6 +124,17 @@ explicit saving, external-change conflicts, the unsaved-change prompt when swapp
 keyboard saving into either target pane. Saved content is checked directly on disk. Failed tests save an
 application screenshot alongside runner logs in `e2e-results/`.
 
+The Read-Mode scenarios check formatted block alignment, target-only colors for all three change types in
+both directions, read-only tasks, links, text selection and copying in Obsidian. They switch layouts and
+verify that the comparison header and controls stay in place. They also exercise navigation, swapping,
+editing, undo, saving and conflict checks, and restoring the active line and scroll position in Source-Mode.
+Block actions check nested lists, tables, paragraph insertions and removals in both directions. They verify
+that review decisions carry between modes and that saves preserve hidden frontmatter and target line endings.
+The adjacent-block test checks frame boundaries, footer placement in both layouts, and hover and focus feedback.
+Regression tests cover renaming the target with staged changes, keeping retained variants neutral before and after
+saving, and reviewing changed reference definitions in Source-Mode while independent inline links stay reviewable
+in Read-Mode.
+
 The agent suite checks both CLI pane orders, original identity after swapping, reuse of inactive review tabs,
 and JSON status before and after decisions, saving, and closing a tab. It also verifies which file is saved
 and which file the existing cleanup prompt offers to trash.
@@ -135,9 +146,9 @@ manual and responsive layout changes, CRLF/blank-line/Markdown-hard-break preser
 output that includes both stacked variants once and excludes staged deletion previews and hidden shared duplicates. Geometry
 checks cover compact row-button heights and left/right alignment, block-action footers, two-row block actions,
 small vertical button margins and action strips visually attached to the preceding stacked change,
-restored desktop headers, both directions and one-step undo. The three-state icon control is exercised with mouse,
-Space and Enter, including during editing. Geometry checks assert a square layout button matching Save in every
-preference, container width and device style, with a scaled inset icon and a mobile minimum of 44 pixels;
+restored desktop headers, both directions and one-step undo. The layout segments are exercised with mouse,
+Space and Enter, including during editing. Geometry checks assert square segments matching Save in every
+preference, container width and device style, with inset icons and a mobile minimum of 44 pixels;
 review-button appearance is checked in light/dark themes and disabled states.
 Compact-header checks cover direction reversal and saving, restoring desktop controls at 720 pixels, hidden-action
 focus fallback, live-editor retention, same-name folder labels and long filenames.
@@ -193,6 +204,7 @@ requirements apply. Screenshot commands use the same default headless runner on 
 | --- | --- |
 | `single-column.webp` | A 390-pixel comparison with compact row controls and a two-change block footer |
 | `compare-mode.webp` | Comparison, inline differences, and grouped actions |
+| `read-mode.webp` | Rendered Markdown, the selected book icon, and Accept/Ignore on the active block |
 | `active-change.webp` | Active frame with its position among open changes |
 | `file-selection.png` | Original preview and right-file selection |
 | `file-menu.webp` | Single-file comparison context menu |
@@ -211,7 +223,7 @@ The walkthrough keeps its existing filename and animated WebP format so README l
 views show the plugin or menu; walkthrough frames omit the footer with the random temporary-vault name.
 `keyboard-shortcuts.webp` is derived from `active-change.webp`: `npm run screenshots:keyboard` (also part of
 `npm run screenshots:update`) overlays the shortcut callouts beside the matching buttons. Its callout coordinates in
-`scripts/render-keyboard-shortcuts.mjs` refer to the 936 × 722 capture; update them when the captured layout moves.
+`scripts/render-keyboard-shortcuts.mjs` refer to the 936 × 684 capture. Update them when the captured layout moves.
 The capture also writes `e2e-results/screenshots/keyboard-targets.json` with the real button bounds for updating
 these coordinates. The teaser artwork and SVG icons are illustrations and are maintained separately.
 To add a state, add its capture and assertions in `tests/e2e/documentation.capture.ts` and register its filename
@@ -259,6 +271,8 @@ The unit tests cover the deterministic diff, synchronization, and translation ru
 For changes to the view or save logic, check at least these cases:
 
 - original-file preview before comparison selection, including matching neutral styles, wrapping, and copying
+- Read-Mode for vault Markdown, including relative links, selectable text, read-only tasks, both layouts, and
+  returning to the same change with staged content intact
 - `Compare with active file` from a hidden tab and a visible inactive split tab, including restored tabs not yet
   activated: active file on the left, clicked file on the right, no picker, no duplicate menu action; no action for
   the same file, binary files, or non-file tabs; native tab actions retained after disabling the plugin

@@ -3,12 +3,15 @@ import type { DiffDirection } from "./diff-core.ts";
 import { isDiffLayout, type DiffLayout } from "./diff-layout.ts";
 import { normalizeRecentFilePaths } from "./recent-files.ts";
 
+export type ComparisonViewMode = "source" | "read";
+
 /** Describes persisted options that influence plugin behavior and presentation. */
 export interface PluginSettings {
 	showRibbonIcon: boolean;
 	autoAdvanceAfterChange: boolean;
 	defaultApplyDirection: DiffDirection;
 	defaultLayout: DiffLayout;
+	defaultViewMode: ComparisonViewMode;
 	alignMarkdownByHeadings: boolean;
 	changeCopySuffix: string;
 	language: LanguagePreference;
@@ -22,6 +25,7 @@ export const DEFAULT_SETTINGS: PluginSettings = {
 	autoAdvanceAfterChange: true,
 	defaultApplyDirection: "left-to-right",
 	defaultLayout: "auto",
+	defaultViewMode: "source",
 	alignMarkdownByHeadings: false,
 	changeCopySuffix: "_changes_",
 	language: "auto",
@@ -40,6 +44,11 @@ export function isDiffDirection(value: unknown): value is DiffDirection {
 	return value === "left-to-right" || value === "right-to-left";
 }
 
+/** Accepts supported opening modes from persisted settings or controls. */
+export function isComparisonViewMode(value: unknown): value is ComparisonViewMode {
+	return value === "source" || value === "read";
+}
+
 /** Replaces path-invalid suffix characters with safe underscores. */
 export function sanitizeCopySuffix(value: string): string {
 	return (value.length > 0 ? value : DEFAULT_SETTINGS.changeCopySuffix).replace(/[\\/:*?"<>|]/g, "_");
@@ -53,6 +62,7 @@ export function normalizePluginSettings(value: unknown): PluginSettings {
 		autoAdvanceAfterChange: typeof storedSettings.autoAdvanceAfterChange === "boolean" ? storedSettings.autoAdvanceAfterChange : DEFAULT_SETTINGS.autoAdvanceAfterChange,
 		defaultApplyDirection: isDiffDirection(storedSettings.defaultApplyDirection) ? storedSettings.defaultApplyDirection : DEFAULT_SETTINGS.defaultApplyDirection,
 		defaultLayout: isDiffLayout(storedSettings.defaultLayout) ? storedSettings.defaultLayout : DEFAULT_SETTINGS.defaultLayout,
+		defaultViewMode: isComparisonViewMode(storedSettings.defaultViewMode) ? storedSettings.defaultViewMode : DEFAULT_SETTINGS.defaultViewMode,
 		alignMarkdownByHeadings: typeof storedSettings.alignMarkdownByHeadings === "boolean" ? storedSettings.alignMarkdownByHeadings : DEFAULT_SETTINGS.alignMarkdownByHeadings,
 		changeCopySuffix: typeof storedSettings.changeCopySuffix === "string" ? sanitizeCopySuffix(storedSettings.changeCopySuffix) : DEFAULT_SETTINGS.changeCopySuffix,
 		language: isLanguagePreference(storedSettings.language) ? storedSettings.language : DEFAULT_SETTINGS.language,

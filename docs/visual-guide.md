@@ -6,8 +6,8 @@ review actions stage changes until you explicitly save.
 
 ## Choose a layout
 
-The icon button beside Save cycles Automatic → Side by side → Single column → Automatic. Its A, columns and rows
-icons identify the preference, and its tooltip names the next choice. Automatic stacks variants when
+Choose the A, column, or row icon in the toolbar for Automatic, Side by side, or Single column. The highlighted
+segment shows your current layout preference. Automatic stacks variants when
 this comparison is narrower than 720 pixels. Layout switches preserve unsaved changes, review decisions and Undo.
 
 In single column, equal text appears once. Each changed row shows the target first and the incoming source below
@@ -45,19 +45,39 @@ file picker. The **Drop files** card accepts a vault file or an external Markdow
 ## Read the comparison
 
 The headers identify the **Original** and **Comparison**, along with the current **Source** and **Target**.
-Green source content will be inserted; red target content will be removed or replaced if you accept it. Inline
-highlights identify the changed words within a line. Arrow buttons between the panes accept individual changes;
-`×` ignores them. The summary beside the navigation arrows counts open, accepted, and ignored changed lines.
-Open rows keep their action buttons; check and minus markers identify accepted and ignored rows. Previous/next controls navigate between
-open changes.
+In Source-Mode, green marks incoming source content, orange marks target content to replace, and red marks target
+content to delete. Inline highlights identify the changed words within a line. Arrow buttons between the panes
+accept individual changes, and `×` ignores them. The summary beside the navigation arrows counts open, accepted,
+and ignored changed lines.
+In side-by-side Source-Mode, gray dots between the panes mark inactive open lines. Click a dot or its row to
+show the action buttons. Check and minus markers identify accepted and ignored rows.
 
 ![Comparison showing inline differences and open review actions](../assets/compare-mode.webp)
 
+Use the switch beside the change navigation arrows to open **Read-Mode** for two vault Markdown notes. The
+highlighted book or code icon shows the active mode.
+Choose **Read-Mode** in the plugin's **View on open** setting to start new vault Markdown comparisons in it.
+Related Markdown blocks line up.
+The target marks insertions with a green plus, removals with a red minus, and replacements with an orange
+tilde. The comparison toolbar and file headers remain available, including the pencil for direct editing.
+
+![Read-Mode with aligned Markdown headings, a highlighted replacement, and block review actions](../assets/read-mode.webp)
+
+A block you can review in Read-Mode has a checkmark button for **Accept** and a cross button for **Ignore**. Hover
+over or focus a button to highlight every block it affects. Use **Save changes** to write accepted changes or **Undo**
+to reverse the whole decision. If a changed link depends on a definition elsewhere in the note, the block prompts
+you to review that definition in Source-Mode. Use the code icon `<>` to switch to the line-by-line comparison with
+staged text intact. Renaming a compared note also preserves the selected mode and the staged review.
+
 ## Locate the current change
 
-Use the previous/next arrows or `Alt+ArrowUp` / `Alt+ArrowDown` to highlight a change. A badge on the active
+The first open change is highlighted when the comparison opens. Click another change or use the previous/next
+arrows or `Alt+ArrowUp` / `Alt+ArrowDown` to select it. A badge on the active
 frame's top border shows its position among the open changed rows: `2/5` means the second of five open changes.
-Only the active frame has a badge. Accepting or ignoring a change updates the numbering, and Undo restores it.
+Only the active frame has a badge. Both modes count open changed lines. A badge such as `5–8/20` means that
+the active block in Read-Mode covers changes 5 through 8. Switching back to Source-Mode restores the selected
+line within that block. The total includes changes that are only visible in Source-Mode. Accepting or ignoring
+a change updates the numbering, and Undo restores it.
 
 ![Active change frame with a 2/5 position badge above its border](../assets/active-change.webp)
 
@@ -73,7 +93,7 @@ with its role. Save or undo pending changes before reversing direction.
 
 ## Resolve a whole block
 
-In side-by-side mode, a block with more than three open changed lines offers **Accept all** and **Ignore all**
+Select a line in a block to show its actions. In side-by-side mode, a block with more than three open changed lines offers **Accept all** and **Ignore all**
 in its header. Single-column mode shows these actions below the content from two open changed rows onward. They
 resolve the block in one step; a single **Undo** reverses that step. Accept all skips changes you already ignored individually.
 
@@ -88,7 +108,8 @@ direction and remains staged until you save. One **Undo** restores the whole blo
 
 ![Target retaining its original paragraph and the incoming source paragraph before saving](../assets/kept-variants.webp)
 
-After saving, both files may still differ. A completed review does not offer identical-file cleanup in that case.
+In Read-Mode, retained text stays visible and navigation skips it as a resolved change. After saving, both files may
+still differ. A completed review does not offer identical-file cleanup in that case.
 
 ## Review staged changes before saving
 

@@ -1,4 +1,4 @@
-import type { DiffLayout } from "./diff-layout";
+import { DIFF_LAYOUTS, type DiffLayout } from "./diff-layout";
 
 /** Matching vector icons in Obsidian's 100-unit custom-icon coordinate system. */
 export const DIFF_LAYOUT_ICONS: Readonly<Record<DiffLayout, string>> = {
@@ -15,7 +15,7 @@ export function registerDiffLayoutIcons(register: (id: string, content: string) 
 		"side-by-side": '<path d="M50 18v64"/>',
 		"single-column": '<path d="M14 50h72"/>'
 	};
-	for (const layout of ["auto", "side-by-side", "single-column"] as const) {
+	for (const layout of DIFF_LAYOUTS) {
 		register(DIFF_LAYOUT_ICONS[layout], `<g fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">${frame}${paths[layout]}</g>`);
 	}
 }

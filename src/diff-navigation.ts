@@ -51,6 +51,17 @@ export function getChangeRowIndexes(rows: readonly ChangeRow[]): number[] {
 	return rows.flatMap((row, index) => row.equal ? [] : [index]);
 }
 
+/** Formats ordered change positions as ranges, retaining gaps between them. */
+export function formatChangePositions(positions: readonly number[]): string {
+	const ranges: { start: number; end: number }[] = [];
+	for (const position of positions) {
+		const range = ranges.at(-1);
+		if (range && position === range.end + 1) range.end = position;
+		else ranges.push({ start: position, end: position });
+	}
+	return ranges.map(({ start, end }) => start === end ? String(start) : `${String(start)}–${String(end)}`).join(", ");
+}
+
 /** Selects the next or previous change, wrapping at the comparison boundary. */
 export function getNextChangeIndex(
 	changeIndexes: readonly number[],

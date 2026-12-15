@@ -1,5 +1,6 @@
 import readme from "../README.md";
 import compareMode from "../assets/compare-mode.webp";
+import readMode from "../assets/read-mode.webp";
 import walkthrough from "../assets/comparsion-record1.webp";
 import pendingChanges from "../assets/pending-changes.webp";
 import inlineEdit from "../assets/inline-edit.png";
@@ -10,6 +11,7 @@ import { GITHUB_REPOSITORY_URL } from "./external-links";
 const images: Record<string, string> = {
   ...INTRODUCTION_ASSETS,
   "compare-mode.webp": compareMode,
+  "read-mode.webp": readMode,
   "comparsion-record1.webp": walkthrough,
   "pending-changes.webp": pendingChanges,
   "inline-edit.png": inlineEdit,

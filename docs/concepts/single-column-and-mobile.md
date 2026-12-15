@@ -18,8 +18,8 @@ Syncthing queues, and general diff performance redesign remain separate roadmap 
 
 ## Layout selection and state
 
-- An icon-only toolbar button cycles Automatic → Side by side → Single column → Automatic. Matching custom
-  SVG icons show A, columns, and rows; a localized tooltip and accessible label name the current and next choice.
+- A segmented toolbar control presents Automatic, Side by side, and Single column directly. Custom SVG icons
+  show A, columns, and rows. Each option has a localized tooltip and accessible label, and the selected option is highlighted.
   Automatic is the default and uses single column below 720 CSS pixels of comparison-container width. Wider views retain side-by-side mode.
   A fixed preference overrides width, including on a narrow screen.
 - `defaultLayout` initializes new comparisons; validated workspace `layout` restores an explicit preference.
@@ -105,7 +105,7 @@ and proposal workflows retain their existing behavior. Layout controls do not by
 The initial preview and picker stack vertically in single column. Toolbars and dialogs allow wrapped controls;
 mobile controls have minimum 44-by-44 CSS-pixel touch targets. Desktop controls retain their theme sizing.
 Review actions use a minimum width of 44 pixels and heights of 32 pixels on desktop or at least 44 on mobile.
-The square layout switch shares Save's height, with its icon inset by four pixels. File selection, Save, Undo, navigation, and
+Each layout segment shares Save's height. File selection, Save, Undo, navigation, and
 review do not depend on drag and drop, multi-selection, tab menus, shortcuts, or hover. Software-keyboard,
 orientation, composition, accessibility, and lifecycle behavior still need device verification.
 
@@ -170,10 +170,10 @@ selection and literal CRLF/blank-line/hard-break preservation in both directions
 exclusion and copying both visible variants in both directions, and Save/Don't save before entering the stacked editor.
 Five additional cases verify compact row-control heights and opposite-edge alignment, block-action placement
 after content, two-row block eligibility, restored desktop headers, both directions, and one-step undo.
-Three more cases cover the icon-only preference cycle with mouse/Space/Enter (also during editing), matching
+Three more cases cover direct layout selection with mouse/Space/Enter (also during editing), matching
 review-button typography and appearance in light/dark themes, hover/keyboard focus, and disabled styling.
 A further geometry regression checks all three preferences at narrow and wide container sizes, both with and
-without mobile styling: the square layout button matches Save's height and its icon is four pixels smaller.
+without mobile styling: each square layout segment matches Save's height and its icon is eight pixels smaller.
 Both buttons use the theme's desktop input height or a mobile minimum of 44 pixels. This test reproduced the
 mismatch before the correction: a 44-pixel layout button beside a 30-pixel Save button on desktop.
 Two compact-header cases check 360/390/719/720-pixel widths, source/target reversal and saving, desktop control

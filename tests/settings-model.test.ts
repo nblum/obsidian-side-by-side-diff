@@ -18,7 +18,8 @@ test("normalizes incomplete persisted settings using safe defaults", () => {
 		recentRightFilePaths: ["first.md", "second.md"],
 		introductionSeen: false,
 		defaultApplyDirection: "left-to-right",
-		defaultLayout: "auto"
+		defaultLayout: "auto",
+		defaultViewMode: "source"
 	});
 });
 
@@ -32,6 +33,7 @@ test("preserves valid settings while sanitizing every path separator", () => {
 		autoAdvanceAfterChange: false,
 		changeCopySuffix: "a\\b/c:d*e?f\"g<h>i|",
 		language: "de",
+		defaultViewMode: "read",
 		recentRightFilePaths: ["one.md"]
 	}), {
 		showRibbonIcon: false,
@@ -42,7 +44,8 @@ test("preserves valid settings while sanitizing every path separator", () => {
 		recentRightFilePaths: ["one.md"],
 		introductionSeen: false,
 		defaultApplyDirection: "left-to-right",
-		defaultLayout: "auto"
+		defaultLayout: "auto",
+		defaultViewMode: "read"
 	});
 });
 
@@ -81,5 +84,15 @@ test("apply direction defaults to left-to-right and accepts only supported persi
 	}
 	for (const invalid of ["left", "right", "", null, true, 42]) {
 		assert.equal(normalizePluginSettings({ defaultApplyDirection: invalid }).defaultApplyDirection, "left-to-right");
+	}
+});
+
+test("the opening view defaults to Source-Mode and accepts only supported persisted modes", () => {
+	assert.equal(DEFAULT_SETTINGS.defaultViewMode, "source");
+	for (const mode of ["source", "read"] as const) {
+		assert.equal(normalizePluginSettings({ defaultViewMode: mode }).defaultViewMode, mode);
+	}
+	for (const invalid of [undefined, null, "Read-Mode", "auto", true]) {
+		assert.equal(normalizePluginSettings({ defaultViewMode: invalid }).defaultViewMode, "source");
 	}
 });

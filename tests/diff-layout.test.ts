@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { getNextDiffLayout, isDiffLayout, resolveDiffLayout, type DiffLayout } from "../src/diff-layout.ts";
+import { DIFF_LAYOUTS, isDiffLayout, resolveDiffLayout } from "../src/diff-layout.ts";
 import { parseDiffViewState, swapDiffViewState } from "../src/diff-view-state.ts";
 import { normalizePluginSettings } from "../src/settings-model.ts";
 
@@ -15,7 +15,7 @@ test("Auto layout follows the container while explicit choices survive any width
 });
 
 test("old or malformed layout state uses the configured default, explicit state survives swap", () => {
-  for (const layout of ["auto", "side-by-side", "single-column"] as const) {
+  for (const layout of DIFF_LAYOUTS) {
     assert.equal(isDiffLayout(layout), true);
     assert.equal(parseDiffViewState({}, "left-to-right", layout).layout, layout);
     assert.equal(normalizePluginSettings({ defaultLayout: layout }).defaultLayout, layout);
@@ -28,16 +28,4 @@ test("old or malformed layout state uses the configured default, explicit state 
     assert.equal(parseDiffViewState({ layout: invalid }, "left-to-right", "single-column").layout, "single-column");
     assert.equal(normalizePluginSettings({ defaultLayout: invalid }).defaultLayout, "auto");
   }
-});
-
-
-test("the layout control cycles explicit preferences independently of the resolved Auto layout", () => {
-  let preference: DiffLayout = "auto";
-  const seen: string[] = [];
-  for (let step = 0; step < 6; step += 1) {
-    seen.push(preference);
-    preference = getNextDiffLayout(preference);
-  }
-  assert.deepEqual(seen, ["auto", "side-by-side", "single-column", "auto", "side-by-side", "single-column"]);
-  assert.equal(preference, "auto");
 });
