@@ -4,6 +4,8 @@ All notable changes to Side-by-Side Diff are documented here.
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-15
+
 ### Added
 
 - Add a Read-Mode for two vault Markdown notes. Align formatted blocks and preview target
