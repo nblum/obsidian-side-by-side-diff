@@ -60,8 +60,10 @@ Obsidian notifications.
 ## Other ways to open a comparison
 
 With a note open, choose `Compare with another file` from its document menu, then select the other file.
-For two files already open in tabs, keep the original active, right-click the other tab, and choose
-`Compare with active file`. The active file opens on the left and the clicked file on the right, without a picker.
+On desktop, right-click a text file's tab and choose `Compare to left` or `Compare to right` to open a comparison
+with the nearest different text file in that direction in the same tab group. The comparison follows the tab order.
+To compare with the active file, right-click another file's tab and choose `Compare with active file`.
+The active file opens on the left and the clicked file on the right.
 The same action is available when right-clicking another text file in the file explorer while a text file is active.
 You can also use the comparison icon in the left ribbon or the command palette commands
 `Compare current file with another file` and `Compare two files`.

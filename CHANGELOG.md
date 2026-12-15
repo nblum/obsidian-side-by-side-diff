@@ -4,6 +4,10 @@ All notable changes to Side-by-Side Diff are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- Add `Compare to left` and `Compare to right` to desktop tab menus to compare two open text files in tab order.
+
 ### Fixed
 
 - Use Obsidian's window timer for the CLI vault index check to follow its popout compatibility guidance.

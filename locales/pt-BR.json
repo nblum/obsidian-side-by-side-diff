@@ -11,6 +11,8 @@
 	"commands.showAbout": "Sobre o plugin",
 	"menu.compareActiveFile": "Comparar com outro arquivo",
 	"menu.compareWithActiveFile": "Comparar com o arquivo ativo",
+	"menu.compareToLeft": "Comparar com a aba à esquerda",
+	"menu.compareToRight": "Comparar com a aba à direita",
 	"menu.compareSelectedFiles": "Comparar arquivos",
 	"menu.proposeChanges": "Sugerir alterações",
 	"menu.acceptChanges": "Aceitar alterações",

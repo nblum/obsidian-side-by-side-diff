@@ -15,6 +15,17 @@ class TestFile {
   get basename(): string { return this.path.split("/").at(-1)!.split(".")[0]!; }
 }
 
+/** Models a tab in its workspace group, with state available before activation. */
+class TestTab {
+  readonly path: unknown;
+  readonly parent: object;
+  constructor(path: unknown, parent: object = {}) {
+    this.path = path;
+    this.parent = parent;
+  }
+  getViewState() { return { state: { file: this.path } }; }
+}
+
 /** Preserves native items and dispatches the actual registered comparison callback. */
 class TestMenu {
   items: { title: string; icon: string; click: () => void }[] = [];
@@ -36,9 +47,8 @@ assert.ok(bundle.outputFiles?.[0]);
 /** Loads the real plugin with Obsidian's visible versus hidden tab-menu lifecycle. */
 async function loadPlugin(active: TestFile | null, files: TestFile[], tabHook = true) {
   class TestView {
-    private state: Record<string, unknown>;
-    constructor(state: Record<string, unknown>) { this.state = state; }
-    getState(): Record<string, unknown> { return this.state; }
+    readonly leaf: TestTab;
+    constructor(leaf: TestTab) { this.leaf = leaf; }
     onTabMenu(menu: TestMenu): void {
       menu.addItem((item) => { (item as { setTitle: (value: string) => void }).setTitle("Native close"); });
     }
@@ -61,11 +71,12 @@ async function loadPlugin(active: TestFile | null, files: TestFile[], tabHook = 
     }
   });
   const plugin = Object.create(module.exports.FileDiffSideBySidePlugin.prototype) as FileDiffSideBySidePlugin;
-  const events = new Map<string, (menu: Menu, file: TFile, source: string) => void>();
+  const events = new Map<string, (menu: Menu, file: TFile, source: string, leaf?: TestTab) => void>();
   const cleanups: (() => void)[] = [];
   const states: ViewState[] = [];
   const leaves: boolean[] = [];
   const revealed: unknown[] = [];
+  const tabs: TestTab[] = [];
   const leaf = { setViewState: (state: ViewState) => { states.push(structuredClone(state)); return Promise.resolve(); } };
   const vaultFiles = [...files, ...(active ? [active] : [])];
   let activeFile = active;
@@ -77,9 +88,10 @@ async function loadPlugin(active: TestFile | null, files: TestFile[], tabHook = 
       },
       workspace: {
         getActiveFile: () => activeFile,
+        iterateAllLeaves: (visit: (tab: TestTab) => void) => { tabs.forEach(visit); },
         getLeaf: (newLeaf: boolean) => { leaves.push(newLeaf); return leaf; },
         revealLeaf: (value: unknown) => { revealed.push(value); return Promise.resolve(); },
-        on: (name: string, callback: (menu: Menu, file: TFile, source: string) => void) => { events.set(name, callback); return {}; },
+        on: (name: string, callback: (menu: Menu, file: TFile, source: string, leaf?: TestTab) => void) => { events.set(name, callback); return {}; },
         onLayoutReady: () => {}
       }
     },
@@ -92,15 +104,15 @@ async function loadPlugin(active: TestFile | null, files: TestFile[], tabHook = 
   });
   await plugin.onload();
   /** Reproduces the native menu flow: only visible tabs additionally emit file-menu. */
-  function tabMenu(path: unknown, visible = false): TestMenu {
+  function tabMenu(path: unknown, visible = false, tab = tabs.find(({ path: candidate }) => candidate === path) ?? new TestTab(path)): TestMenu {
     const menu = new TestMenu();
-    new TestView({ file: path }).onTabMenu(menu);
+    new TestView(tab).onTabMenu(menu);
     const file = vaultFiles.find(file => file.path === path);
-    if (visible && file) events.get("file-menu")!(menu as unknown as Menu, file as unknown as TFile, "tab-header");
+    if (visible && file) events.get("file-menu")!(menu as unknown as Menu, file as unknown as TFile, "tab-header", tab);
     return menu;
   }
   return {
-    plugin, events, states, leaves, revealed, leaf, tabMenu, TestView, nativeTabMenu,
+    plugin, events, states, leaves, revealed, leaf, tabs, tabMenu, TestView, nativeTabMenu,
     setActiveFile: (file: TestFile | null) => { activeFile = file; },
     unload: () => { cleanups.forEach(cleanup => cleanup()); }
   };
@@ -134,6 +146,33 @@ test("visible inactive tabs get the direct action once and retain the existing p
   const fixture = await loadPlugin(active, [other]);
   const menu = fixture.tabMenu(other.path, true);
   assert.deepEqual(menu.items.map(item => item.title), ["Native close", "Compare with active file", "Compare with another file"]);
+  fixture.unload();
+});
+
+test("directional comparisons use the closest distinct text tab in the same group and preserve tab order", async () => {
+  const left = new TestFile("Left.md");
+  const center = new TestFile("Middle.md");
+  const right = new TestFile("Right.txt");
+  const farther = new TestFile("Farther.md");
+  const otherGroup = new TestFile("Another group.md");
+  const binary = new TestFile("Image.png");
+  const fixture = await loadPlugin(center, [left, right, farther, otherGroup, binary]);
+  const group = {};
+  const centerTab = new TestTab(center.path, group);
+  fixture.tabs.push(new TestTab(left.path, group), new TestTab(binary.path, group), centerTab,
+    new TestTab(center.path, group), new TestTab(undefined, group), new TestTab(otherGroup.path),
+    new TestTab(right.path, group), new TestTab(farther.path, group));
+
+  const menu = fixture.tabMenu(center.path, true, centerTab);
+  assert.deepEqual(menu.items.filter(item => item.title.startsWith("Compare to ")).map(item => item.title), ["Compare to left", "Compare to right"]);
+  assert.equal(fixture.states.length, 0);
+  menu.items.find(item => item.title === "Compare to left")!.click();
+  menu.items.find(item => item.title === "Compare to right")!.click();
+  assert.deepEqual(fixture.states.map(({ state }) => [state?.leftPath, state?.rightPath]), [
+    [left.path, center.path], [center.path, right.path]
+  ]);
+  assert.deepEqual(fixture.tabMenu(left.path).items.filter(item => item.title.startsWith("Compare to ")).map(item => item.title), ["Compare to right"]);
+  assert.deepEqual(fixture.tabMenu(otherGroup.path).items.filter(item => item.title.startsWith("Compare to ")), []);
   fixture.unload();
 });
 
@@ -229,8 +268,11 @@ test("an unavailable internal tab hook falls back to public file-menu events", a
   const active = new TestFile("Original.md");
   const other = new TestFile("Other.md");
   const fixture = await loadPlugin(active, [other], false);
+  const group = {};
+  const clicked = new TestTab(other.path, group);
+  fixture.tabs.push(new TestTab(active.path, group), clicked);
   const menu = new TestMenu();
-  fixture.events.get("file-menu")!(menu as unknown as Menu, other as unknown as TFile, "tab-header");
-  assert.deepEqual(menu.items.map(item => item.title), ["Compare with another file", "Compare with active file"]);
+  fixture.events.get("file-menu")!(menu as unknown as Menu, other as unknown as TFile, "tab-header", clicked);
+  assert.deepEqual(menu.items.map(item => item.title), ["Compare with another file", "Compare with active file", "Compare to left"]);
   fixture.unload();
 });

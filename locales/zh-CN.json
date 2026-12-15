@@ -11,6 +11,8 @@
 	"commands.showAbout": "关于插件",
 	"menu.compareActiveFile": "与其他文件比较",
 	"menu.compareWithActiveFile": "与当前活动文件比较",
+	"menu.compareToLeft": "与左侧标签页比较",
+	"menu.compareToRight": "与右侧标签页比较",
 	"menu.compareSelectedFiles": "比较文件",
 	"menu.proposeChanges": "提出修改建议",
 	"menu.acceptChanges": "接受更改",

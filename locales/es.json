@@ -11,6 +11,8 @@
 	"commands.showAbout": "Acerca del complemento",
 	"menu.compareActiveFile": "Comparar con otro archivo",
 	"menu.compareWithActiveFile": "Comparar con el archivo activo",
+	"menu.compareToLeft": "Comparar con la pestaña de la izquierda",
+	"menu.compareToRight": "Comparar con la pestaña de la derecha",
 	"menu.compareSelectedFiles": "Comparar archivos",
 	"menu.proposeChanges": "Sugerir cambios",
 	"menu.acceptChanges": "Aceptar cambios",

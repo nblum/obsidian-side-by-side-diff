@@ -11,6 +11,8 @@
 	"commands.showAbout": "Over de plug-in",
 	"menu.compareActiveFile": "Met een ander bestand vergelijken",
 	"menu.compareWithActiveFile": "Met actief bestand vergelijken",
+	"menu.compareToLeft": "Met tabblad links vergelijken",
+	"menu.compareToRight": "Met tabblad rechts vergelijken",
 	"menu.compareSelectedFiles": "Bestanden vergelijken",
 	"menu.proposeChanges": "Wijzigingen voorstellen",
 	"menu.acceptChanges": "Wijzigingen accepteren",

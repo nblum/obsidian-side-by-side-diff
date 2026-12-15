@@ -11,6 +11,8 @@
 	"commands.showAbout": "À propos de l’extension",
 	"menu.compareActiveFile": "Comparer avec un autre fichier",
 	"menu.compareWithActiveFile": "Comparer avec le fichier actif",
+	"menu.compareToLeft": "Comparer avec l’onglet à gauche",
+	"menu.compareToRight": "Comparer avec l’onglet à droite",
 	"menu.compareSelectedFiles": "Comparer les fichiers",
 	"menu.proposeChanges": "Proposer des modifications",
 	"menu.acceptChanges": "Accepter les modifications",

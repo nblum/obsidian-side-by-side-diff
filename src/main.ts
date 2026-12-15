@@ -1,6 +1,6 @@
 import { Platform, Plugin, TFile, addIcon, moment, requireApiVersion } from "obsidian";
 import { showStatusNotice } from "./status-message";
-import type { CliData, CliFlags, CliHandler, Command, Menu, TAbstractFile } from "obsidian";
+import type { CliData, CliFlags, CliHandler, Command, Menu, TAbstractFile, WorkspaceLeaf } from "obsidian";
 import { FilePickerModal, IntroductionModal } from "./modals";
 import { SideBySideDiffView, type PaneMode } from "./diff-view";
 import { isTextFile, VIEW_TYPE } from "./file-utils";
@@ -52,11 +52,11 @@ export class FileDiffSideBySidePlugin extends Plugin {
     );
     this.updateRibbonVisibility();
     this.addSettingTab(new FileDiffSettingsTab(this.app, this));
-    const restoreTabMenus = typeof Platform !== "undefined" && Platform.isMobileApp ? null : extendTabMenus((menu, view) => {
-      // getState also identifies files in deferred views of tabs not opened this session.
-      const path: unknown = view.getState().file;
-      const file = typeof path === "string" ? this.app.vault.getAbstractFileByPath(path) : null;
-      if (isTextFile(file)) {
+    const isMobile = typeof Platform !== "undefined" && Platform.isMobileApp;
+    const restoreTabMenus = isMobile ? null : extendTabMenus((menu, view) => {
+      const file = this.getTabTextFile(view.leaf);
+      if (file) {
+        this.addCompareWithNeighborTabs(menu, file, view.leaf);
         this.addCompareWithActiveFile(menu, file);
       }
     });
@@ -64,7 +64,7 @@ export class FileDiffSideBySidePlugin extends Plugin {
       this.register(restoreTabMenus);
     }
     this.registerEvent(
-      this.app.workspace.on("file-menu", (menu, file, source) => {
+      this.app.workspace.on("file-menu", (menu, file, source, leaf) => {
         if (!isTextFile(file)) {
           return;
         }
@@ -73,6 +73,9 @@ export class FileDiffSideBySidePlugin extends Plugin {
         });
         if (source === "file-explorer-context-menu" || (!restoreTabMenus && source === "tab-header")) {
           this.addCompareWithActiveFile(menu, file);
+        }
+        if (!isMobile && !restoreTabMenus && source === "tab-header" && leaf) {
+          this.addCompareWithNeighborTabs(menu, file, leaf);
         }
         // Keep proposal and refresh actions scoped to the active document.
         if (file.path !== this.app.workspace.getActiveFile()?.path) {
@@ -148,6 +151,40 @@ export class FileDiffSideBySidePlugin extends Plugin {
       })
     ];
     this.app.workspace.onLayoutReady(() => { void this.showIntroductionIfNeeded(); });
+  }
+  /** Resolves the text file of a loaded or deferred tab without activating it. */
+  private getTabTextFile(leaf: WorkspaceLeaf): TFile | null {
+    const path: unknown = leaf.getViewState().state?.file;
+    const file = typeof path === "string" ? this.app.vault.getAbstractFileByPath(path) : null;
+    return isTextFile(file) ? file : null;
+  }
+  /** Adds a direct comparison with the closest distinct text file on each side of the tab. */
+  private addCompareWithNeighborTabs(menu: Menu, file: TFile, leaf: WorkspaceLeaf): void {
+    const tabGroup = leaf.parent;
+    const tabs: WorkspaceLeaf[] = [];
+    this.app.workspace.iterateAllLeaves((tab) => {
+      if (tab.parent === tabGroup) {
+        tabs.push(tab);
+      }
+    });
+    const index = tabs.indexOf(leaf);
+    if (index < 0) {
+      return;
+    }
+    for (const [direction, neighbors] of [["left", tabs.slice(0, index).reverse()], ["right", tabs.slice(index + 1)]] as const) {
+      for (const tab of neighbors) {
+        const neighbor = this.getTabTextFile(tab);
+        if (!neighbor || neighbor.path === file.path) {
+          continue;
+        }
+        const [left, right] = direction === "left" ? [neighbor, file] : [file, neighbor];
+        const label = direction === "left" ? "menu.compareToLeft" : "menu.compareToRight";
+        menu.addItem((item) => {
+          item.setTitle(this.translate(label)).setIcon(ICON_ID).onClick(() => { void this.openDiffView(left, right); });
+        });
+        break;
+      }
+    }
   }
   /** Adds a direct comparison with the active text file, capturing both menu-time files. */
   addCompareWithActiveFile(menu: Menu, file: TFile): void {

@@ -59,10 +59,14 @@ visible, can be reviewed and staged individually, and are written only through a
   line spacing, row borders, and selectable text.
 - Selecting exactly two text files in the file explorer and choosing `Compare files` from the context menu opens the
   comparison view with both files directly.
+- On desktop, `Compare to left` and `Compare to right` in a text file's tab menu open a comparison with the nearest
+  different vault text file in that direction in the same tab group. They work from active and inactive tabs,
+  skip duplicate views of the same file, binary files and non-file tabs, and preserve the tab order in the comparison.
+  A direction is available when it has a matching tab. Neither action opens a file picker.
 - Right-clicking another file's tab and choosing `Compare with active file` opens the active file on the left and
   the clicked tab's file on the right without a picker. The action works for hidden and visible inactive tabs,
-  including restored tabs not yet activated. It is offered only for two different vault text files; active-file,
-  binary-file and non-file tabs have no direct comparison action. The pair is captured when the menu opens.
+  including restored tabs not yet activated. It is offered only for two different vault text files, with the pair
+  captured when the menu opens.
 - `Compare with active file` is also available in the file explorer's context menu for a different text file when
   a vault text file is active. It opens the active file on the left and the clicked file on the right without a
   picker, even if the clicked file is not open in a tab. Folders and binary files are excluded.
@@ -330,6 +334,7 @@ visible, can be reviewed and staged individually, and are written only through a
 | Command palette | `Next change` / `Previous change` |
 | Ribbon | `Compare two files` |
 | File context menu | `Compare with another file` for any text file, whether open or closed |
+| Desktop text-file tab's context menu, with another text file to either side in the same group | `Compare to left` / `Compare to right` |
 | Other text-file tab's context menu, with a different text file active | `Compare with active file` |
 | File explorer context menu for another text file, with a text file active | `Compare with active file` |
 | File context menu | `Suggest changes` |
