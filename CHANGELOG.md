@@ -4,6 +4,10 @@ All notable changes to Side-by-Side Diff are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- Use Obsidian's window timer for the CLI vault index check to follow its popout compatibility guidance.
+
 ## [0.13.0] - 2026-11-25
 
 ### Added

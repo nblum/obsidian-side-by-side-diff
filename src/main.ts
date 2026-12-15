@@ -423,7 +423,7 @@ export class FileDiffSideBySidePlugin extends Plugin {
       file = vault.getAbstractFileByPath(path);
       const deadline = performance.now() + AGENT_VAULT_INDEX_WAIT_MS;
       while (!file && exists && performance.now() < deadline) {
-        await new Promise<void>(resolve => { setTimeout(resolve, AGENT_VAULT_INDEX_CHECK_MS); });
+        await new Promise<void>(resolve => { window.setTimeout(resolve, AGENT_VAULT_INDEX_CHECK_MS); });
         file = vault.getAbstractFileByPath(path);
       }
     }
