@@ -42,6 +42,7 @@ All notable changes to Side-by-Side Diff are documented here.
 - Show a Source-Mode hint when a block depends on a changed link definition elsewhere in the note, so the visible
   text and link destination can be reviewed together.
 - Use Obsidian's window timer for the CLI vault index check to follow its popout compatibility guidance.
+- Stabilize end-to-end coverage of tab comparisons by waiting for tabs to stop moving before opening context menus.
 
 ## [0.13.0] - 2026-11-25
 

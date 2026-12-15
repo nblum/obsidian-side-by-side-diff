@@ -36,6 +36,7 @@ describe("comparison from the Obsidian tab menu", () => {
       const comparisonTab = $(".workspace-tab-header-inner-title=Comparison");
       const menu = $(".menu");
       await openNote("Original.md", false);
+      await originalTab.waitForStable();
       await originalTab.click({ button: "right" });
       await menu.waitForDisplayed();
       await expect(menu.$(".menu-item-title=Compare to left")).not.toExist();
@@ -45,6 +46,8 @@ describe("comparison from the Obsidian tab menu", () => {
 
       await openNote("Comparison.md", true);
       const tab = direction === "left" ? comparisonTab : originalTab;
+      // Wait for the tab strip animation so the click hits the intended tab.
+      await tab.waitForStable();
       await tab.click({ button: "right" });
       await menu.waitForDisplayed();
       const otherDirection = direction === "left" ? "right" : "left";
