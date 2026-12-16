@@ -7,6 +7,7 @@ All notable changes to Side-by-Side Diff are documented here.
 ### Fixed
 
 - Use explicit view state for comparison styles and grid gap shorthand for compact headers.
+- Guard desktop path helpers before loading Node APIs.
 
 ## [0.14.0] - 2026-12-15
 

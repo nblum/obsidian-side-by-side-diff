@@ -52,6 +52,7 @@ export default tseslint.config(
 			"eslint-comments/no-restricted-disable": ["error", "@typescript-eslint/no-deprecated"],
 			"eslint-comments/require-description": "error",
 			"obsidianmd/detach-leaves": "error",
+		"obsidianmd/no-nodejs-modules": "error",
 			"obsidianmd/no-unsupported-api": "error",
 			"obsidianmd/no-static-styles-assignment": "error",
 			"obsidianmd/prefer-create-el": "warn",

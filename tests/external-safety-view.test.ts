@@ -45,6 +45,7 @@ runInNewContext(bundle.outputFiles[0].text, {
     if (name.startsWith("node:")) return createRequire(import.meta.url)(name);
     assert.equal(name, "obsidian");
     return {
+      Platform: { isDesktop: true, isDesktopApp: true },
       ItemView: class { async setState() {} }, TFile: TestFile, FileSystemAdapter: TestFileSystemAdapter,
       Notice: class { constructor(message: string) { notices.push(message); } }, Modal: class {}, SuggestModal: class {}
     };

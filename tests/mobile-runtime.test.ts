@@ -16,7 +16,7 @@ async function mobileBundle(entry: string, obsidian: Record<string, unknown> = {
       imports.push(name);
       assert.equal(name, "obsidian", "mobile must not resolve Node or Electron, even during capability detection");
       return {
-        Platform: { isMobileApp: true },
+        Platform: { isDesktop: false, isDesktopApp: false, isMobileApp: true },
         Plugin: class {}, ItemView: class {}, PluginSettingTab: class {}, Modal: class {}, SuggestModal: class {},
         ...obsidian
       };
@@ -71,10 +71,12 @@ test("the production plugin starts on mobile with vault commands and without des
   assert.ok(api.imports.every(name => name === "obsidian"));
 });
 
-test("mobile native-path helpers reject desktop capabilities without resolving their modules", async () => {
-  const api = await mobileBundle("src/external-markdown.ts");
-  const exported = api.exports as typeof import("../src/external-markdown.ts");
-  assert.equal(exported.getDroppedFilePath({ path: "/vault/a.md" } as unknown as File), null);
-  assert.equal(exported.getVaultRelativePath("/vault/a.md", "/vault"), null);
-  assert.ok(api.imports.every(name => name === "obsidian"));
+test("native-path helpers skip Node and Electron outside the desktop app", async () => {
+  for (const isDesktop of [false, true]) {
+    const api = await mobileBundle("src/external-markdown.ts", { Platform: { isDesktop, isDesktopApp: false } });
+    const exported = api.exports as typeof import("../src/external-markdown.ts");
+    assert.equal(exported.getDroppedFilePath({ path: "/vault/a.md" } as unknown as File), null);
+    assert.equal(exported.getVaultRelativePath("/vault/a.md", "/vault"), null);
+    assert.ok(api.imports.every(name => name === "obsidian"));
+  }
 });

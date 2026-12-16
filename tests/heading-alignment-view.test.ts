@@ -103,6 +103,7 @@ runInNewContext(output.text, {
 		if (name.startsWith("node:")) return createRequire(import.meta.url)(name);
 		assert.equal(name, "obsidian");
 		return {
+			Platform: { isDesktop: true, isDesktopApp: true },
 			ItemView: class {
 				addChild<T>(child: T): T { return child; }
 				async setState() {}
