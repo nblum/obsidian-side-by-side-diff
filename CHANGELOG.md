@@ -4,6 +4,8 @@ All notable changes to Side-by-Side Diff are documented here.
 
 ## [Unreleased]
 
+## [0.14.1] - 2026-12-16
+
 ### Fixed
 
 - Use explicit view state for comparison styles and grid gap shorthand for compact headers.
