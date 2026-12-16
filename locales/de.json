@@ -283,11 +283,9 @@
 	"agent.setup.readFailed": "{path} konnte nicht gelesen werden.",
 	"agent.setup.writeFailed": "{path} konnte nicht geschrieben werden.",
 	"agent.setup.saved": "Agentenanweisungen in {path} gespeichert.",
-	"agent.setup.cli.enabled": "Die Obsidian-Kommandozeile ist aktiviert",
-	"agent.setup.cli.disabled": "Die Obsidian-Kommandozeile ist deaktiviert",
+	"agent.setup.cli.title": "Obsidian-Kommandozeile einrichten",
 	"agent.setup.cli.unavailable": "CLI-Befehle für Agenten sind in dieser Obsidian-Version nicht verfügbar",
-	"agent.setup.cli.unknown": "Der Status der Obsidian-Kommandozeile konnte nicht geprüft werden",
-	"agent.setup.cli.enable": "Aktiviere die Kommandozeile unter Einstellungen → Allgemein → Erweitert und schließe die Registrierung ab.",
+	"agent.setup.cli.enable": "Wenn die Kommandozeile deaktiviert ist, aktiviere sie unter Einstellungen → Allgemein → Erweitert und schließe die Registrierung ab.",
 	"agent.setup.cli.verify": "Führe obsidian help in dem Terminal aus, das der Agent nutzt, um die Registrierung zu prüfen.",
 	"agent.setup.cli.openGeneral": "Allgemeine Einstellungen öffnen",
 	"agent.setup.cli.guide": "Anleitung zur Obsidian-Kommandozeile"

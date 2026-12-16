@@ -283,11 +283,9 @@
 	"agent.setup.readFailed": "Impossible de lire {path}.",
 	"agent.setup.writeFailed": "Impossible d’écrire dans {path}.",
 	"agent.setup.saved": "Instructions pour agents enregistrées dans {path}.",
-	"agent.setup.cli.enabled": "L’interface en ligne de commande d’Obsidian est activée",
-	"agent.setup.cli.disabled": "L’interface en ligne de commande d’Obsidian est désactivée",
+	"agent.setup.cli.title": "Configuration de l’interface en ligne de commande d’Obsidian",
 	"agent.setup.cli.unavailable": "Cette version d’Obsidian ne propose pas de commandes CLI pour les agents",
-	"agent.setup.cli.unknown": "Impossible de vérifier l’état de l’interface en ligne de commande d’Obsidian",
-	"agent.setup.cli.enable": "Activez l’interface en ligne de commande dans Paramètres → Général → Avancé, puis terminez son enregistrement.",
+	"agent.setup.cli.enable": "Si l’interface est désactivée, activez-la dans Paramètres → Général → Avancé, puis terminez son enregistrement.",
 	"agent.setup.cli.verify": "Exécutez obsidian help dans le terminal utilisé par l’agent pour vérifier l’enregistrement.",
 	"agent.setup.cli.openGeneral": "Ouvrir les paramètres généraux",
 	"agent.setup.cli.guide": "Guide de configuration de la CLI d’Obsidian"

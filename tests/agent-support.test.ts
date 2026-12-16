@@ -4,25 +4,7 @@ import type { App } from "obsidian";
 import { getAgentCliFlags, matchesAgentReview, parseAgentCliPaths } from "../src/agent-cli.ts";
 import { parseDiffViewState, swapDiffViewState } from "../src/diff-view-state.ts";
 import { buildAgentInstructions, planAgentInstructions } from "../src/agent-instructions.ts";
-import { getOpenGeneralSettings, readAgentCliStatus } from "../src/agent-setup-capabilities.ts";
-
-test("CLI status uses a read-only probe and distinguishes disabled, unknown and unsupported", () => {
-	const statusFrom = (value: unknown) => readAgentCliStatus(true, {
-		electron: { ipcRenderer: { sendSync(channel: string, payload: unknown) {
-			assert.equal(channel, "cli");
-			assert.equal(payload, null);
-			return value;
-		} } }
-	});
-	assert.equal(statusFrom(true), "enabled");
-	assert.equal(statusFrom(false), "disabled");
-	assert.equal(statusFrom(undefined), "unknown");
-	assert.equal(statusFrom("true"), "unknown");
-	assert.equal(readAgentCliStatus(true, {}), "unknown");
-	const broken = { electron: { ipcRenderer: { sendSync() { throw new Error("unavailable"); } } } };
-	assert.equal(readAgentCliStatus(true, broken), "unknown");
-	assert.equal(readAgentCliStatus(false, broken), "unavailable");
-});
+import { getOpenGeneralSettings } from "../src/agent-setup-capabilities.ts";
 
 test("General settings shortcut uses the app's navigation and can fail gracefully", () => {
 	const calls: string[] = [];

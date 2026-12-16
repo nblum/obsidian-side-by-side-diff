@@ -283,11 +283,9 @@
 	"agent.setup.readFailed": "Impossibile leggere {path}.",
 	"agent.setup.writeFailed": "Impossibile scrivere in {path}.",
 	"agent.setup.saved": "Istruzioni per gli agenti salvate in {path}.",
-	"agent.setup.cli.enabled": "La CLI di Obsidian è attiva",
-	"agent.setup.cli.disabled": "La CLI di Obsidian è disattivata",
+	"agent.setup.cli.title": "Configurazione della CLI di Obsidian",
 	"agent.setup.cli.unavailable": "I comandi CLI per gli agenti non sono disponibili in questa versione di Obsidian",
-	"agent.setup.cli.unknown": "Impossibile verificare lo stato della CLI di Obsidian",
-	"agent.setup.cli.enable": "Attiva Interfaccia a riga di comando in Impostazioni → Generale → Avanzate, poi completa la registrazione.",
+	"agent.setup.cli.enable": "Se la CLI è disattivata, attiva Interfaccia a riga di comando in Impostazioni → Generale → Avanzate, poi completa la registrazione.",
 	"agent.setup.cli.verify": "Esegui obsidian help nel terminale che userà l’agente per verificare la registrazione.",
 	"agent.setup.cli.openGeneral": "Apri le impostazioni generali",
 	"agent.setup.cli.guide": "Guida alla configurazione della CLI di Obsidian"

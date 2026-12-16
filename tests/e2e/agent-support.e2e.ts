@@ -76,7 +76,8 @@ describe("agent support in Obsidian", () => {
     await openIntroSetup();
     await expect($(cliPanel).$("a")).toHaveAttribute("href", "https://obsidian.md/help/cli");
     const supportsCli = await browser.executeObsidian(({ obsidian }) => obsidian.requireApiVersion("1.12.2"));
-    await expect($(cliPanel)).toHaveAttribute("data-cli-status", supportsCli ? "enabled" : "unavailable");
+    await expect($(cliPanel).$("strong")).toHaveText(supportsCli
+      ? "Obsidian CLI setup" : "Agent CLI commands are unavailable on this Obsidian version");
     await expect($(setup).$("button=Create file")).toBeDisplayed();
     await expect($(preview)).toHaveText(expect.stringContaining("Plan_review_20261120-143000.md"));
     await expect($(preview)).toHaveText(expect.stringContaining("help side-by-side-diff:review"));
@@ -204,34 +205,24 @@ describe("agent support in Obsidian", () => {
     assert.match(await readFile(vaultPath("AGENTS.md"), "utf8"), /side-by-side-diff:agent-instructions:start/u);
   });
 
-  it("guides users to the live CLI toggle and sees the updated status after they turn it on", async function () {
+  it("shows how to verify CLI registration and opens Obsidian's CLI settings", async function () {
     if (process.env.OBSIDIAN_INSTALLER_VERSION === undefined) this.skip();
-    await browser.executeObsidian(({ require }) => {
-      const { ipcRenderer } = require("electron") as { ipcRenderer: { sendSync(channel: string, value: boolean): unknown } };
-      ipcRenderer.sendSync("cli", false);
-    });
     const mainWindow = await browser.getWindowHandle();
     await openIntroSetup();
-    await expect($(cliPanel)).toHaveAttribute("data-cli-status", "disabled");
     await expect($(cliPanel)).toHaveText(expect.stringContaining("Settings → General → Advanced"));
+    await expect($(cliPanel)).toHaveText(expect.stringContaining("Run obsidian help"));
     await $(cliPanel).$("button=Open General settings").click();
     await expect($(setup)).not.toExist();
     const settingsWindow = (await browser.getWindowHandles()).find(handle => handle !== mainWindow);
     if (settingsWindow !== undefined) await browser.switchToWindow(settingsWindow);
     const toggle = $("//div[contains(@class, 'setting-item-name') and normalize-space()='Command line interface']/../..").$(".checkbox-container");
     await expect(toggle).toBeDisplayed();
-    await toggle.click();
-    // The native registration prompt can be skipped in a test vault.
-    await $("button=Skip").click();
     if (settingsWindow !== undefined) {
       await browser.closeWindow();
       await browser.switchToWindow(mainWindow);
     } else {
       await browser.keys("Escape");
     }
-    await $(".file-diff-sbs-introduction-modal").$("button=Set up").click();
-    await expect($(cliPanel)).toHaveAttribute("data-cli-status", "enabled");
-    await expect($(cliPanel)).toHaveText(expect.stringContaining("verify CLI registration"));
   });
 
   it("reports the original side of a legacy acceptance view before and after swap", async () => {

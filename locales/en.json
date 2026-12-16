@@ -283,11 +283,9 @@
 	"agent.setup.readFailed": "Could not read {path}.",
 	"agent.setup.writeFailed": "Could not write {path}.",
 	"agent.setup.saved": "Agent instructions saved to {path}.",
-	"agent.setup.cli.enabled": "Obsidian CLI is on",
-	"agent.setup.cli.disabled": "Obsidian CLI is off",
+	"agent.setup.cli.title": "Obsidian CLI setup",
 	"agent.setup.cli.unavailable": "Agent CLI commands are unavailable on this Obsidian version",
-	"agent.setup.cli.unknown": "Obsidian CLI status could not be checked",
-	"agent.setup.cli.enable": "Turn on Command line interface under Settings → General → Advanced, then complete registration.",
+	"agent.setup.cli.enable": "If the CLI is off, turn on Command line interface under Settings → General → Advanced, then complete registration.",
 	"agent.setup.cli.verify": "Run obsidian help in the terminal the agent will use to verify CLI registration.",
 	"agent.setup.cli.openGeneral": "Open General settings",
 	"agent.setup.cli.guide": "Obsidian CLI setup guide"

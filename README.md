@@ -271,8 +271,8 @@ Open **Settings → Side-by-Side Diff → Set up agent instructions**, or use **
 final page. Preview the instructions before adding them to an existing vault-root `AGENTS.md` or
 `CLAUDE.md`. If neither exists, the plugin offers to create `AGENTS.md`.
 
-The setup dialog shows whether the Obsidian CLI is turned on. If it is off, choose **Open General settings**
-to turn it on and complete registration. The dialog also links to the official CLI setup guide.
+Choose **Open General settings** in the setup dialog to check the Obsidian CLI toggle, enable it if needed,
+and complete registration. The dialog also shows how to verify registration in a terminal.
 
 Run Obsidian with the [official CLI](https://obsidian.md/help/cli) enabled and a desktop installer version
 of **1.12.7 or later**. Check that the running app recognizes the command with

@@ -8,6 +8,8 @@ All notable changes to Side-by-Side Diff are documented here.
 
 - Use explicit view state for comparison styles and grid gap shorthand for compact headers.
 - Guard desktop path helpers before loading Node APIs.
+- Remove the Electron IPC toggle probe from agent setup. Provide steps to enable the CLI in Obsidian's General
+  settings and verify registration in a terminal.
 
 ## [0.14.0] - 2026-12-15
 

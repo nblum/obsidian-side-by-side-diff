@@ -283,11 +283,9 @@
 	"agent.setup.readFailed": "无法读取 {path}。",
 	"agent.setup.writeFailed": "无法写入 {path}。",
 	"agent.setup.saved": "智能体指令已保存到 {path}。",
-	"agent.setup.cli.enabled": "Obsidian 命令行接口已启用",
-	"agent.setup.cli.disabled": "Obsidian 命令行接口未启用",
+	"agent.setup.cli.title": "设置 Obsidian 命令行接口",
 	"agent.setup.cli.unavailable": "此 Obsidian 版本不支持智能体命令行命令",
-	"agent.setup.cli.unknown": "无法检查 Obsidian 命令行接口的状态",
-	"agent.setup.cli.enable": "在设置 → 常规 → 高级中启用命令行接口，然后完成注册。",
+	"agent.setup.cli.enable": "如果命令行接口尚未启用，请在设置 → 常规 → 高级中启用它，然后完成注册。",
 	"agent.setup.cli.verify": "在智能体将使用的终端中运行 obsidian help，以确认注册成功。",
 	"agent.setup.cli.openGeneral": "打开常规设置",
 	"agent.setup.cli.guide": "Obsidian 命令行接口配置指南"

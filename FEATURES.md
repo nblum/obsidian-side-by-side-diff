@@ -354,9 +354,9 @@ visible, can be reviewed and staged individually, and are written only through a
   user choose an existing vault-root `AGENTS.md` or `CLAUDE.md`, or create `AGENTS.md` when neither exists.
   On case-insensitive filesystems, it uses the spelling of the existing file.
   The dialog previews the English instructions, including the actual vault name and configured copy suffix.
-- Agent setup reads the app-wide CLI toggle when the desktop runtime exposes it. If the toggle is off, the
-  dialog explains how to enable and register the CLI and can open Obsidian's General tab. The official setup
-  guide is available if the status or shortcut is unavailable. Users verify registration in their terminal.
+- Agent setup explains how to enable and register the CLI, and can open Obsidian's General tab to check the
+  app-wide toggle. The official setup guide is available if the shortcut is unavailable. Users verify registration
+  in the terminal the agent will use.
 - The user confirms every write. Repeat setup replaces only the marked plugin section and skips an identical
   update. Ambiguous markers prevent writing. If the selected file changes after the preview, the dialog
   asks for confirmation again with the new preview.

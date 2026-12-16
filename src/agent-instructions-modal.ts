@@ -2,7 +2,7 @@ import { Modal, Platform, TFile, requireApiVersion } from "obsidian";
 import type { App } from "obsidian";
 import { AGENT_INSTRUCTION_PATHS, buildAgentInstructions, planAgentInstructions } from "./agent-instructions";
 import type { AgentInstructionPath } from "./agent-instructions";
-import { getOpenGeneralSettings, readAgentCliStatus } from "./agent-setup-capabilities";
+import { getOpenGeneralSettings } from "./agent-setup-capabilities";
 import { OBSIDIAN_CLI_GUIDE_URL } from "./external-links";
 import type { Translator } from "./i18n";
 import { setStatusMessage, showStatusNotice } from "./status-message";
@@ -53,7 +53,7 @@ export class AgentInstructionsModal extends Modal {
 		const version = ++this.previewVersion;
 		const vault = this.app.vault;
 		this.contentEl.empty();
-		this.renderCliStatus();
+		this.renderCliSetup();
 		const status = this.contentEl.createEl("p", { attr: { role: "status" } });
 		setStatusMessage(status, this.translate("agent.setup.loading"), "progress");
 		const preview = this.contentEl.createDiv();
@@ -119,21 +119,19 @@ export class AgentInstructionsModal extends Modal {
 		}
 	}
 
-	/** Shows the app-wide toggle and a shortcut to Obsidian's own registration flow. */
-	private renderCliStatus(): void {
+	/** Explains how to enable and verify the CLI through Obsidian's own setup flow. */
+	private renderCliSetup(): void {
 		const supported = Platform.isDesktopApp && requireApiVersion("1.12.2");
-		const cliStatus = readAgentCliStatus(supported, window);
-		const panel = this.contentEl.createDiv({ cls: "file-diff-sbs-agent-cli", attr: { "data-cli-status": cliStatus } });
-		panel.createEl("strong", { text: this.translate(`agent.setup.cli.${cliStatus}`) });
-		const description = cliStatus === "unavailable" ? "agent.setup.requirements"
-			: cliStatus === "enabled" ? "agent.setup.cli.verify" : "agent.setup.cli.enable";
-		panel.createEl("p", { text: this.translate(description) });
+		const panel = this.contentEl.createDiv({ cls: "file-diff-sbs-agent-cli" });
+		panel.createEl("strong", { text: this.translate(supported ? "agent.setup.cli.title" : "agent.setup.cli.unavailable") });
+		panel.createEl("p", { text: this.translate(supported ? "agent.setup.cli.enable" : "agent.setup.requirements") });
+		if (supported) panel.createEl("p", { text: this.translate("agent.setup.cli.verify") });
 		const actions = panel.createDiv({ cls: "file-diff-sbs-agent-cli-actions" });
 		const guide = actions.createEl("a", {
 			text: this.translate("agent.setup.cli.guide"), href: OBSIDIAN_CLI_GUIDE_URL,
 			attr: { target: "_blank", rel: "noopener" }
 		});
-		const openGeneral = cliStatus === "disabled" || cliStatus === "unknown" ? getOpenGeneralSettings(this.app) : null;
+		const openGeneral = supported ? getOpenGeneralSettings(this.app) : null;
 		if (openGeneral) {
 			const button = actions.createEl("button", { text: this.translate("agent.setup.cli.openGeneral"), prepend: true });
 			button.addEventListener("click", () => {
