@@ -197,7 +197,7 @@ body.is-mobile .file-diff-sbs-root {
 	white-space: normal;
 }
 
-.file-diff-sbs-header-file:has(.file-diff-sbs-compare-mode-button) {
+.file-diff-sbs-header-file-editing {
 	flex-wrap: wrap;
 }
 
@@ -649,7 +649,7 @@ body.is-mobile .file-diff-sbs-root {
 
 .file-diff-sbs-reading-row:not(.file-diff-sbs-active-change) > .file-diff-sbs-reading-actions,
 .file-diff-sbs-view .file-diff-sbs-row:not(.file-diff-sbs-active-change) button.file-diff-sbs-merge-button,
-.file-diff-sbs-group:not(:has(> .file-diff-sbs-active-change)) > .file-diff-sbs-group-header {
+.file-diff-sbs-group:not(.file-diff-sbs-active-group) > .file-diff-sbs-group-header {
 	display: none;
 }
 
@@ -1121,8 +1121,7 @@ body.is-mobile .file-diff-sbs-root {
 }
 
 /* Join the actions to the last visible variant; the gap after them separates the next change. */
-.file-diff-sbs-root[data-layout="single-column"] .file-diff-sbs-active-change .file-diff-sbs-cell[data-present="true"]:has(+ .file-diff-sbs-action-cell),
-.file-diff-sbs-root[data-layout="single-column"] .file-diff-sbs-active-change .file-diff-sbs-cell[data-present="true"]:has(+ .file-diff-sbs-cell[data-present="false"] + .file-diff-sbs-action-cell) {
+.file-diff-sbs-root[data-layout="single-column"] .file-diff-sbs-active-change > .file-diff-sbs-cell-before-actions {
 	border-bottom: 0;
 }
 
@@ -1430,7 +1429,7 @@ body.is-mobile .file-diff-sbs-view select {
 	padding: 0.4rem 0.6rem;
 }
 
-.file-diff-sbs-view .file-diff-sbs-root[data-compact-header="true"] .file-diff-sbs-comparison-header:not(:has(.file-diff-sbs-direction-button)) {
+.file-diff-sbs-view .file-diff-sbs-root[data-compact-header="true"] .file-diff-sbs-comparison-header.file-diff-sbs-fixed-direction {
 	grid-template-columns: minmax(0, 1fr);
 }
 
@@ -1453,8 +1452,7 @@ body.is-mobile .file-diff-sbs-view select {
 	display: grid;
 	grid-template-columns: max-content minmax(0, 1fr);
 	align-items: center;
-	column-gap: 0.6rem;
-	row-gap: 0.1rem;
+	gap: 0.1rem 0.6rem;
 	min-height: 2rem;
 }
 
@@ -1500,7 +1498,7 @@ body.is-mobile .file-diff-sbs-view select {
 .file-diff-sbs-root[data-compact-header="true"] .file-diff-sbs-comparison-header .file-diff-sbs-file-path,
 .file-diff-sbs-root[data-compact-header="true"] .file-diff-sbs-comparison-header .file-diff-sbs-swap-button,
 .file-diff-sbs-root[data-compact-header="true"] .file-diff-sbs-comparison-header .file-diff-sbs-file-edit-button:not(.file-diff-sbs-compare-mode-button),
-.file-diff-sbs-root[data-compact-header="true"] .file-diff-sbs-comparison-header .file-diff-sbs-direction:not(:has(.file-diff-sbs-direction-button)) {
+.file-diff-sbs-root[data-compact-header="true"] .file-diff-sbs-fixed-direction .file-diff-sbs-direction {
 	display: none;
 }
 

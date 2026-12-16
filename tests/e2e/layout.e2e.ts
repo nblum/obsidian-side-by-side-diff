@@ -558,6 +558,29 @@ describe("single-column layout in Obsidian", () => {
     await browser.saveScreenshot(join(process.cwd(), "e2e-results/compact-row-actions.png"));
   });
 
+  it("moves block controls to the selected group and joins a one-sided change to its row controls", async () => {
+    await replaceFiles("new A\nnew B\nanchor A\nanchor B\nnew C\nnew D\n",
+      "old A\nold B\nanchor A\nextra target\nanchor B\nold C\nold D\n");
+    await chooseLayout("single-column");
+    const [firstGroup, secondGroup] = await $$(`${view} .file-diff-sbs-group`).getElements();
+    assert.ok(firstGroup && secondGroup);
+    const first = firstGroup.$(".file-diff-sbs-group-header");
+    const second = secondGroup.$(".file-diff-sbs-group-header");
+    await firstGroup.$("[data-diff-change='true'] .file-diff-sbs-cell[data-role='source']").click();
+    await expect(first).toBeDisplayed();
+    await expect(second).not.toBeDisplayed();
+
+    const deletion = $(`${view} .file-diff-sbs-grid > [data-diff-change='true'] .file-diff-sbs-cell[data-present='true']`);
+    await deletion.click();
+    await expect(first).not.toBeDisplayed();
+    await expect(second).not.toBeDisplayed();
+    assert.equal((await deletion.getCSSProperty("border-bottom-width")).value, "0px");
+
+    await secondGroup.$("[data-diff-change='true'] .file-diff-sbs-cell[data-role='source']").click();
+    await expect(first).not.toBeDisplayed();
+    await expect(second).toBeDisplayed();
+  });
+
   for (const reverse of [false, true]) {
     for (const action of ["Accept all", "Ignore all"]) {
       it(`places ${action} below the block and restores desktop placement (${reverse ? "reverse" : "forward"})`, async () => {

@@ -1379,6 +1379,10 @@ export class SideBySideDiffView extends ItemView {
         this.activeChangeRowIndex = lines.find(index => this.openLinePositions.has(index)) ?? null;
       }
     } else {
+      const previousGroup = this.activeChangeRowIndex === null ? undefined : targets.get(this.activeChangeRowIndex)?.[0]?.parentElement;
+      const activeGroup = rowIndex === null ? undefined : targets.get(rowIndex)?.[0]?.parentElement;
+      if (previousGroup !== activeGroup) previousGroup?.removeClass("file-diff-sbs-active-group");
+      if (activeGroup?.hasClass("file-diff-sbs-group") === true) activeGroup.addClass("file-diff-sbs-active-group");
       this.activeChangeRowIndex = rowIndex;
     }
     for (const [index, rowTargets] of targets) {
@@ -2207,12 +2211,15 @@ export class SideBySideDiffView extends ItemView {
       setIcon(button, leftToRight ? "arrow-right" : "arrow-left");
       button.addEventListener("click", () => { void this.reverseApplyDirection(); });
       this.directionButton = button;
+    } else {
+      header.addClass("file-diff-sbs-fixed-direction");
     }
     const rightHeader = header.createDiv({ cls: "file-diff-sbs-header-file file-diff-sbs-right-file" });
     this.buildFileHeader(rightHeader, rightFile, paneLabels.right, this.state.editRight ? leftToRight ? "edit" : "reference" : leftToRight ? "target" : "source");
     const targetHeader = leftToRight ? rightHeader : leftHeader;
     const editButton = targetHeader.createEl("button", { cls: "file-diff-sbs-file-edit-button" });
     if (this.state.editRight) {
+      targetHeader.addClass("file-diff-sbs-header-file-editing");
       editButton.addClass("file-diff-sbs-compare-mode-button");
       editButton.textContent = this.translate("actions.compareMode");
     } else {
@@ -2657,8 +2664,14 @@ export class SideBySideDiffView extends ItemView {
     const targetOnRight = this.applyDirection === "left-to-right";
     const targetValue = targetOnRight ? row.right : row.left;
     const targetIndex = targetOnRight ? row.rightIndex : row.leftIndex;
+    const targetCell = targetOnRight ? rightCell : leftCell;
+    const sourceCell = targetOnRight ? leftCell : rightCell;
+    // Stacked rows put the source last, unless its alignment cell is empty.
+    if (isChange) {
+      const lastVariant = sourceCell.dataset.present === "true" ? sourceCell : targetCell;
+      lastVariant.addClass("file-diff-sbs-cell-before-actions");
+    }
     if (targetValue !== null && this.pendingTargetPreview?.changedLines.has(targetIndex) === true) {
-      const targetCell = targetOnRight ? rightCell : leftCell;
       targetCell.dataset.diffOperation = "none";
       targetCell.dataset.diffPending = "insert";
       targetCell.title = this.translate("view.pending.change");
