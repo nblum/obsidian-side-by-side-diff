@@ -4,6 +4,8 @@ All notable changes to Side-by-Side Diff are documented here.
 
 ## [Unreleased]
 
+## [0.14.2] - 2026-12-17
+
 ### Fixed
 
 - Make Alt+Left and Alt+Right follow the apply direction in Source-Mode and Read-Mode. The arrow toward the target
