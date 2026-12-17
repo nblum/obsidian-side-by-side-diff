@@ -6,7 +6,7 @@ import { DIFF_LAYOUT_ICONS } from "./layout-icons";
 import type { TAbstractFile, ViewStateResult, WorkspaceLeaf } from "obsidian";
 import { applyAlignedRowChange, applyAlignedTargetChanges, convertLineEndings, getDiffRowKey, getDiffRowType, getIgnoredDiffRow, getInlineDiffTokens, getLineSyncPlan, joinLines, serializeEditableLines, splitLines, swapDiffRowKey, type DiffDirection, type IndexedDiffRow, type InlineDiffToken } from "./diff-core";
 import { createComparisonModelFromLines, type ComparisonOptions, type ComparisonRowModel } from "./diff-model";
-import { clearChangeTargetMetadata, formatChangePositions, getAutoAdvanceTargetPosition, getChangeKeyboardAction, getNextChangeIndex, isUndoShortcut, type ChangeNavigationDirection } from "./diff-navigation";
+import { CHANGE_REVIEW_KEYS, clearChangeTargetMetadata, formatChangePositions, getAutoAdvanceTargetPosition, getChangeKeyboardAction, getNextChangeIndex, isUndoShortcut, type ChangeNavigationDirection } from "./diff-navigation";
 import { DeleteChangeCopyModal, DeleteIdenticalFileModal, FilePickerModal, UnsavedChangesModal } from "./modals";
 import { createGuardedSaveTransform, SaveConflictError } from "./save-guard";
 import { isTextFile, VIEW_TYPE } from "./file-utils";
@@ -213,7 +213,7 @@ export class SideBySideDiffView extends ItemView {
       if (nextFocus && this.contentEl.ownerDocument.activeElement !== nextFocus) nextFocus.focus({ preventScroll: true });
     }
     for (const button of root.querySelectorAll<HTMLButtonElement>(".file-diff-sbs-merge-button")) {
-      const accept = button.getAttribute("aria-keyshortcuts") === "Alt+ArrowRight";
+      const accept = button.dataset.reviewAction === "accept";
       button.textContent = layout === "single-column" ? this.translate(accept ? "actions.acceptRow" : "actions.ignoreRow")
         : accept ? this.applyDirection === "left-to-right" ? "→" : "←" : "×";
     }
@@ -767,7 +767,7 @@ export class SideBySideDiffView extends ItemView {
       void this.undoLastChange();
       return;
     }
-    const changeAction = getChangeKeyboardAction(event.key, event.altKey, event.ctrlKey, event.metaKey, event.shiftKey);
+    const changeAction = getChangeKeyboardAction(event.key, event.altKey, event.ctrlKey, event.metaKey, event.shiftKey, this.applyDirection);
     if (!this.state.editRight && (changeAction === "next" || changeAction === "previous")) {
       if (this.navigateChange(changeAction)) {
         event.preventDefault();
@@ -1173,9 +1173,10 @@ export class SideBySideDiffView extends ItemView {
     const actions = row.createDiv({ cls: "file-diff-sbs-reading-actions" });
     actions.dataset.targetSide = direction === "left-to-right" ? "right" : "left";
     const buttons = actions.createDiv({ cls: "file-diff-sbs-reading-action-buttons" });
+    const reviewKeys = CHANGE_REVIEW_KEYS[direction];
     const accept = buttons.createEl("button", {
       cls: "file-diff-sbs-group-button",
-      attr: { type: "button", "data-review-action": "accept", "aria-keyshortcuts": "Alt+ArrowRight" },
+      attr: { type: "button", "data-review-action": "accept", "aria-keyshortcuts": `Alt+${reviewKeys.accept}` },
     });
     setIcon(accept.createSpan({ cls: "file-diff-sbs-reading-action-icon", attr: { "aria-hidden": "true" } }), "check");
     accept.createSpan({ text: this.translate("actions.acceptRow") });
@@ -1184,7 +1185,7 @@ export class SideBySideDiffView extends ItemView {
     accept.addEventListener("click", callbacks.accept);
     const ignore = buttons.createEl("button", {
       cls: "file-diff-sbs-group-button",
-      attr: { type: "button", "data-review-action": "ignore", "aria-keyshortcuts": "Alt+ArrowLeft" },
+      attr: { type: "button", "data-review-action": "ignore", "aria-keyshortcuts": `Alt+${reviewKeys.reject}` },
     });
     setIcon(ignore.createSpan({ cls: "file-diff-sbs-reading-action-icon", attr: { "aria-hidden": "true" } }), "x");
     ignore.createSpan({ text: this.translate("actions.ignoreRow") });
@@ -2706,18 +2707,20 @@ export class SideBySideDiffView extends ItemView {
       marker.title = label;
     }
     if (row.equal) return;
-    const acceptButton = cell.createEl("button", { text: this.applyDirection === "left-to-right" ? "→" : "←", cls: "file-diff-sbs-merge-button" });
+    const direction = this.applyDirection;
+    const reviewKeys = CHANGE_REVIEW_KEYS[direction];
+    const acceptButton = cell.createEl("button", { text: direction === "left-to-right" ? "→" : "←", cls: "file-diff-sbs-merge-button" });
     acceptButton.setAttribute("data-review-action", "accept");
     acceptButton.disabled = !this.canApplyChange();
     acceptButton.title = this.translate("actions.acceptTarget", { name: this.getApplyTargetName() });
     acceptButton.setAttribute("aria-label", acceptButton.title);
-    acceptButton.setAttribute("aria-keyshortcuts", "Alt+ArrowRight");
+    acceptButton.setAttribute("aria-keyshortcuts", `Alt+${reviewKeys.accept}`);
     acceptButton.addEventListener("click", () => { void this.applyRowChange(rowIndex, this.applyDirection); });
     const dismissButton = cell.createEl("button", { text: "\xD7", cls: "file-diff-sbs-merge-button" });
     dismissButton.setAttribute("data-review-action", "ignore");
     dismissButton.title = this.translate("actions.dismissTarget", { name: this.getApplyTargetName() });
     dismissButton.setAttribute("aria-label", dismissButton.title);
-    dismissButton.setAttribute("aria-keyshortcuts", "Alt+ArrowLeft");
+    dismissButton.setAttribute("aria-keyshortcuts", `Alt+${reviewKeys.reject}`);
     dismissButton.addEventListener("click", () => { void this.dismissRow(row, rowIndex); });
     this.changeActions.set(rowIndex, {
       accept: () => { void this.applyRowChange(rowIndex, this.applyDirection); },

@@ -68,7 +68,7 @@
 	"modal.introduction.tips.title": "Consejos y trucos",
 	"modal.introduction.tips.description": "Usa estos atajos y herramientas de revisión para completar una comparación rápidamente.",
 	"modal.introduction.tips.keyboard.title": "Navegación con el teclado.",
-	"modal.introduction.tips.keyboard.description": "Alt+Flecha abajo y Alt+Flecha arriba permiten moverse entre cambios. Alt+Flecha derecha acepta, Alt+Flecha izquierda ignora, Ctrl/Cmd+Z deshace y Ctrl/Cmd+S guarda.",
+	"modal.introduction.tips.keyboard.description": "Alt+Flecha abajo y Alt+Flecha arriba permiten moverse entre cambios. Alt y la flecha que apunta al archivo de destino aceptan el cambio. Alt y la flecha en sentido contrario lo ignoran. Ctrl/Cmd+Z deshace y Ctrl/Cmd+S guarda.",
 	"modal.introduction.tips.keyboard.imageAlt": "Atajos de teclado para navegar, aceptar, ignorar, deshacer y guardar cambios",
 	"modal.introduction.tips.groups.title": "Grupos de cambios.",
 	"modal.introduction.tips.groups.description": "Los cambios adyacentes se agrupan. Los grupos grandes ofrecen Aceptar todo e Ignorar todo, y cada decisión se puede revisar.",

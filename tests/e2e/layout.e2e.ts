@@ -9,8 +9,8 @@ const root = `${view} .file-diff-sbs-root`;
 const layout = `${view} .file-diff-sbs-layout-switch`;
 const layoutOption = (preference: string) => `${layout} button[data-layout-option='${preference}']`;
 const progress = `${view} .file-diff-sbs-summary[role='status']`;
-const accept = `${view} button[aria-keyshortcuts='Alt+ArrowRight']`;
-const ignore = `${view} button[aria-keyshortcuts='Alt+ArrowLeft']`;
+const accept = `${view} button.file-diff-sbs-merge-button[data-review-action='accept']`;
+const ignore = `${view} button.file-diff-sbs-merge-button[data-review-action='ignore']`;
 const undo = `${view} button[aria-keyshortcuts='Ctrl+Z']`;
 const save = `${view} .file-diff-sbs-save-action`;
 
@@ -524,8 +524,8 @@ describe("single-column layout in Obsidian", () => {
       await expect($(root)).toHaveAttribute("data-layout", "single-column");
       const geometry = await browser.execute((selector) => {
         const actions = document.querySelector<HTMLElement>(`${selector} [data-diff-change='true'] .file-diff-sbs-action-cell`);
-        const accept = actions?.querySelector("button[aria-keyshortcuts='Alt+ArrowRight']");
-        const ignore = actions?.querySelector("button[aria-keyshortcuts='Alt+ArrowLeft']");
+        const accept = actions?.querySelector("button.file-diff-sbs-merge-button[data-review-action='accept']");
+        const ignore = actions?.querySelector("button.file-diff-sbs-merge-button[data-review-action='ignore']");
         if (!actions || !accept || !ignore) throw new Error("Row actions missing");
         const row = actions.getBoundingClientRect();
         const left = accept.getBoundingClientRect();
@@ -690,7 +690,7 @@ describe("single-column layout in Obsidian", () => {
     const before = await browser.execute((selector) => {
       const scroll = document.querySelector<HTMLElement>(`${selector} .file-diff-sbs-scroll`);
       const row = scroll?.querySelector<HTMLElement>("[data-diff-row-index='70']");
-      const button = row?.querySelector<HTMLButtonElement>("button[aria-keyshortcuts='Alt+ArrowRight']");
+      const button = row?.querySelector<HTMLButtonElement>("button.file-diff-sbs-merge-button[data-review-action='accept']");
       if (!scroll || !row || !button) throw new Error("Scroll/focus anchors missing");
       scroll.scrollTop += row.getBoundingClientRect().top - scroll.getBoundingClientRect().top - 30;
       button.focus({ preventScroll: true });
@@ -873,7 +873,7 @@ describe("single-column layout in Obsidian", () => {
         const dimensions = await browser.execute((selector) => {
           const element = document.querySelector<HTMLElement>(selector);
           const scroll = element?.querySelector<HTMLElement>(".file-diff-sbs-scroll");
-          const button = element?.querySelector<HTMLElement>("button[aria-keyshortcuts='Alt+ArrowRight']");
+          const button = element?.querySelector<HTMLElement>("button.file-diff-sbs-merge-button[data-review-action='accept']");
           if (!element || !scroll || !button) throw new Error("Comparison controls missing");
           return { scroll: scroll.scrollWidth, client: scroll.clientWidth, button: button.getBoundingClientRect().width };
         }, view);

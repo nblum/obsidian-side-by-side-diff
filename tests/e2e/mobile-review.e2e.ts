@@ -6,8 +6,8 @@ import { obsidianPage } from "wdio-obsidian-service";
 
 const view = ".workspace-leaf.mod-active .file-diff-sbs-view";
 const save = `${view} .file-diff-sbs-save-action`;
-const accept = `${view} [data-diff-change='true'] button[aria-keyshortcuts='Alt+ArrowRight']`;
-const ignore = `${view} [data-diff-change='true'] button[aria-keyshortcuts='Alt+ArrowLeft']`;
+const accept = `${view} [data-diff-change='true'] button.file-diff-sbs-merge-button[data-review-action='accept']`;
+const ignore = `${view} [data-diff-change='true'] button.file-diff-sbs-merge-button[data-review-action='ignore']`;
 const undo = `${view} button[aria-keyshortcuts='Ctrl+Z']`;
 const progress = `${view} .file-diff-sbs-review-navigation [role='status']`;
 

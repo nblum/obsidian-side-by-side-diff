@@ -251,7 +251,7 @@ visible, can be reviewed and staged individually, and are written only through a
   failed or conflicting saves keep it visible.
 - `×` resolves a difference without modifying either file. Both sides keep their actual text and line numbers,
   including source-only lines. The ignored row loses its highlights and review actions in either direction.
-- `Alt+ArrowRight` accepts the highlighted change in the selected direction and `Alt+ArrowLeft` ignores it.
+- Alt and the arrow pointing toward the target accept the highlighted change. Alt and the opposite arrow ignore it.
   In Read-Mode, the shortcuts apply to the same complete block or group as the footer buttons.
 - `Undo` (toolbar button or `Ctrl/Cmd+Z`) reverts the most recent accept or ignore action, whether it touched a
   single row or a whole block, as long as it has not been written to disk yet.

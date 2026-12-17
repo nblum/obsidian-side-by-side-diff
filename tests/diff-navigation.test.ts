@@ -2,18 +2,22 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { clearChangeTargetMetadata, formatChangePositions, getAutoAdvanceTargetPosition, getChangeKeyboardAction, getChangeRowIndexes, getNextChangeIndex, isUndoShortcut } from "../src/diff-navigation.ts";
 
-test("maps Alt-arrow shortcuts to navigation and change actions", () => {
-	assert.equal(getChangeKeyboardAction("ArrowUp", true, false, false, false), "previous");
-	assert.equal(getChangeKeyboardAction("ArrowDown", true, false, false, false), "next");
-	assert.equal(getChangeKeyboardAction("ArrowLeft", true, false, false, false), "reject");
-	assert.equal(getChangeKeyboardAction("ArrowRight", true, false, false, false), "accept");
-});
+for (const direction of ["left-to-right", "right-to-left"] as const) {
+	test(`maps Alt-arrow shortcuts in the ${direction} direction`, () => {
+		const acceptKey = direction === "left-to-right" ? "ArrowRight" : "ArrowLeft";
+		const ignoreKey = direction === "left-to-right" ? "ArrowLeft" : "ArrowRight";
+		assert.equal(getChangeKeyboardAction("ArrowUp", true, false, false, false, direction), "previous");
+		assert.equal(getChangeKeyboardAction("ArrowDown", true, false, false, false, direction), "next");
+		assert.equal(getChangeKeyboardAction(acceptKey, true, false, false, false, direction), "accept");
+		assert.equal(getChangeKeyboardAction(ignoreKey, true, false, false, false, direction), "reject");
+	});
+}
 
 test("does not map modified or unmodified arrow shortcuts", () => {
-	assert.equal(getChangeKeyboardAction("ArrowLeft", false, false, false, false), null);
-	assert.equal(getChangeKeyboardAction("ArrowRight", true, true, false, false), null);
-	assert.equal(getChangeKeyboardAction("ArrowRight", true, false, true, false), null);
-	assert.equal(getChangeKeyboardAction("ArrowRight", true, false, false, true), null);
+	assert.equal(getChangeKeyboardAction("ArrowLeft", false, false, false, false, "right-to-left"), null);
+	assert.equal(getChangeKeyboardAction("ArrowRight", true, true, false, false, "right-to-left"), null);
+	assert.equal(getChangeKeyboardAction("ArrowRight", true, false, true, false, "left-to-right"), null);
+	assert.equal(getChangeKeyboardAction("ArrowRight", true, false, false, true, "left-to-right"), null);
 });
 
 test("clears navigation metadata from a newly split editable line", () => {

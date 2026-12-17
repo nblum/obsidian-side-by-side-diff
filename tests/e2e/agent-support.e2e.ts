@@ -307,7 +307,7 @@ describe("agent support in Obsidian", () => {
     assert.deepEqual(await cli("side-by-side-diff:status"), status(2, 0, 0, false));
     assert.equal(await readFile(vaultPath(original), "utf8"), originalContent);
     assert.equal(await readFile(vaultPath(proposal), "utf8"), proposalContent);
-    await $(`${view} button[aria-keyshortcuts='Alt+ArrowRight']`).click();
+    await $(`${view} button.file-diff-sbs-merge-button[data-review-action='accept']`).click();
     await expect($(`${view} [data-review-status='accepted']`)).toBeDisplayed();
     await $(`${view} button[data-review-action='ignore']`).click();
     await expect($(`${view} [data-review-status='ignored']`)).toBeDisplayed();
@@ -384,7 +384,7 @@ describe("agent support in Obsidian", () => {
 
     await $(`${view} .file-diff-sbs-swap-button`).click();
     await expect($(`${view} .file-diff-sbs-left-file .file-diff-sbs-role-target`)).toBeDisplayed();
-    await $(`${view} button[aria-keyshortcuts='Alt+ArrowRight']`).click();
+    await $(`${view} button.file-diff-sbs-merge-button[data-review-action='accept']`).click();
     await expect($(`${view} [data-review-status='accepted']`)).toBeDisplayed();
     assert.equal(await readFile(vaultPath(original), "utf8"), originalContent);
     await $(`${view} .file-diff-sbs-save-action`).click();

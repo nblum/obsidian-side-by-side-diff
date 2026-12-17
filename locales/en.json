@@ -68,7 +68,7 @@
 	"modal.introduction.tips.title": "Tips and tricks",
 	"modal.introduction.tips.description": "Use these shortcuts and review tools to work through a comparison quickly.",
 	"modal.introduction.tips.keyboard.title": "Keyboard navigation.",
-	"modal.introduction.tips.keyboard.description": "Alt+ArrowDown and Alt+ArrowUp move between changes. Alt+ArrowRight accepts, Alt+ArrowLeft ignores, Ctrl/Cmd+Z undoes, and Ctrl/Cmd+S saves.",
+	"modal.introduction.tips.keyboard.description": "Alt+ArrowDown and Alt+ArrowUp move between changes. Alt and the arrow toward the target accept the change. Alt and the opposite arrow ignore it. Ctrl/Cmd+Z undoes and Ctrl/Cmd+S saves.",
 	"modal.introduction.tips.keyboard.imageAlt": "Keyboard shortcuts for navigating, accepting, ignoring, undoing, and saving changes",
 	"modal.introduction.tips.groups.title": "Change groups.",
 	"modal.introduction.tips.groups.description": "Adjacent changes are grouped together. Larger groups offer Accept all and Ignore all, while keeping each decision reviewable.",

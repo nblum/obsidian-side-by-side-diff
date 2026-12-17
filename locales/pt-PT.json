@@ -68,7 +68,7 @@
 	"modal.introduction.tips.title": "Sugestões e truques",
 	"modal.introduction.tips.description": "Use estes atalhos e ferramentas de revisão para concluir uma comparação rapidamente.",
 	"modal.introduction.tips.keyboard.title": "Navegação pelo teclado.",
-	"modal.introduction.tips.keyboard.description": "Alt+Seta para baixo e Alt+Seta para cima navegam entre alterações. Alt+Seta para a direita aceita, Alt+Seta para a esquerda ignora, Ctrl/Cmd+Z anula e Ctrl/Cmd+S guarda.",
+	"modal.introduction.tips.keyboard.description": "Alt+Seta para baixo e Alt+Seta para cima navegam entre alterações. Alt e a seta na direção do ficheiro de destino aceitam a alteração. Alt e a seta na direção contrária ignoram a alteração. Ctrl/Cmd+Z anula e Ctrl/Cmd+S guarda.",
 	"modal.introduction.tips.keyboard.imageAlt": "Atalhos de teclado para navegar, aceitar, ignorar, anular e guardar alterações",
 	"modal.introduction.tips.groups.title": "Grupos de alterações.",
 	"modal.introduction.tips.groups.description": "As alterações adjacentes são agrupadas. Os grupos maiores oferecem Aceitar tudo e Ignorar tudo, mantendo cada decisão passível de revisão.",

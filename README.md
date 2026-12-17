@@ -236,7 +236,7 @@ External files are never offered for trash actions.
 
 ## Keyboard shortcuts
 
-The following shortcuts are available while a comparison view has focus:
+The following shortcuts are available while a comparison view has focus. The image shows a left-to-right comparison.
 
 ![Keyboard shortcuts for the comparison view](assets/keyboard-shortcuts.webp)
 
@@ -244,8 +244,8 @@ The following shortcuts are available while a comparison view has focus:
 | --- | --- |
 | `Alt+ArrowDown` | Go to the next change |
 | `Alt+ArrowUp` | Go to the previous change |
-| `Alt+ArrowRight` | Accept the highlighted change in the selected apply direction |
-| `Alt+ArrowLeft` | Ignore the highlighted change |
+| `Alt+ArrowRight` | Accept toward the right target or ignore when the target is on the left |
+| `Alt+ArrowLeft` | Accept toward the left target or ignore when the target is on the right |
 | `Ctrl/Cmd+Z` | Undo the most recent accept or ignore action, until saving |
 | `Ctrl/Cmd+S` | Save staged changes |
 

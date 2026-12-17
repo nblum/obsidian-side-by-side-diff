@@ -68,7 +68,7 @@
 	"modal.introduction.tips.title": "Suggerimenti",
 	"modal.introduction.tips.description": "Usa queste scorciatoie e gli strumenti di revisione per esaminare rapidamente un confronto.",
 	"modal.introduction.tips.keyboard.title": "Navigazione da tastiera.",
-	"modal.introduction.tips.keyboard.description": "Alt+Freccia giù e Alt+Freccia su passano da una modifica all'altra. Alt+Freccia destra accetta, Alt+Freccia sinistra ignora, Ctrl/Cmd+Z annulla e Ctrl/Cmd+S salva.",
+	"modal.introduction.tips.keyboard.description": "Alt+Freccia giù e Alt+Freccia su passano da una modifica all’altra. Alt e la freccia verso il file di destinazione accettano la modifica. Alt e la freccia opposta la ignorano. Ctrl/Cmd+Z annulla e Ctrl/Cmd+S salva.",
 	"modal.introduction.tips.keyboard.imageAlt": "Scorciatoie da tastiera per navigare, accettare, ignorare, annullare e salvare le modifiche",
 	"modal.introduction.tips.groups.title": "Gruppi di modifiche.",
 	"modal.introduction.tips.groups.description": "Le modifiche adiacenti vengono raggruppate. I gruppi più grandi offrono Accetta tutto e Ignora tutto, mantenendo ogni decisione verificabile.",

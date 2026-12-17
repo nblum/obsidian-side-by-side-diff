@@ -1,5 +1,12 @@
+import type { DiffDirection } from "./diff-core";
+
 export type ChangeNavigationDirection = "next" | "previous";
 export type ChangeKeyboardAction = ChangeNavigationDirection | "accept" | "reject";
+
+export const CHANGE_REVIEW_KEYS = {
+	"left-to-right": { accept: "ArrowRight", reject: "ArrowLeft" },
+	"right-to-left": { accept: "ArrowLeft", reject: "ArrowRight" },
+} as const;
 
 type ChangeTargetElement = Pick<HTMLElement, "dataset" | "classList" | "removeAttribute">;
 
@@ -7,13 +14,14 @@ interface ChangeRow {
 	equal: boolean;
 }
 
-/** Maps an unmodified Alt-arrow shortcut to its comparison action. */
+/** Maps an Alt-arrow shortcut to its action for the current apply direction. */
 export function getChangeKeyboardAction(
 	key: string,
 	altKey: boolean,
 	ctrlKey: boolean,
 	metaKey: boolean,
 	shiftKey: boolean,
+	direction: DiffDirection,
 ): ChangeKeyboardAction | null {
 	if (!altKey || ctrlKey || metaKey || shiftKey) {
 		return null;
@@ -24,11 +32,12 @@ export function getChangeKeyboardAction(
 	if (key === "ArrowUp") {
 		return "previous";
 	}
-	if (key === "ArrowLeft") {
-		return "reject";
-	}
-	if (key === "ArrowRight") {
+	const reviewKeys = CHANGE_REVIEW_KEYS[direction];
+	if (key === reviewKeys.accept) {
 		return "accept";
+	}
+	if (key === reviewKeys.reject) {
+		return "reject";
 	}
 	return null;
 }

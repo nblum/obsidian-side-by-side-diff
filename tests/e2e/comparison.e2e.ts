@@ -6,8 +6,8 @@ import { obsidianPage } from "wdio-obsidian-service";
 
 const view = ".workspace-leaf.mod-active .file-diff-sbs-view";
 const save = `${view} .file-diff-sbs-save-action`;
-const accept = `${view} .file-diff-sbs-row[data-diff-change='true'] button[aria-keyshortcuts='Alt+ArrowRight']`;
-const ignore = `${view} .file-diff-sbs-row[data-diff-change='true'] button[aria-keyshortcuts='Alt+ArrowLeft']`;
+const accept = `${view} .file-diff-sbs-row[data-diff-change='true'] button.file-diff-sbs-merge-button[data-review-action='accept']`;
+const ignore = `${view} .file-diff-sbs-row[data-diff-change='true'] button.file-diff-sbs-merge-button[data-review-action='ignore']`;
 const undo = `${view} button[aria-keyshortcuts='Ctrl+Z']`;
 const progress = `${view} .file-diff-sbs-review-navigation .file-diff-sbs-summary[role="status"]`;
 const feedback = `${view} .file-diff-sbs-review-feedback`;
@@ -476,7 +476,7 @@ describe("comparison in Obsidian", () => {
     await expect($(grid)).toHaveAttribute("aria-busy", "false");
     await expect($(`${grid} .file-diff-sbs-reading-source-only`)).toBeDisplayed();
     await expect($(`${grid} [aria-current='true']`).$("a=Old inline link")).toBeDisplayed();
-    await browser.keys(["Alt", "ArrowRight"]);
+    await browser.keys(["Alt", "ArrowLeft"]);
     await expect($(progress)).toHaveText("Open: 1 · Accepted: 1 · Ignored: 0");
     const target = `${grid} [data-reading-side='left']`;
     await expect($(`${target} a[href='https://example.com/old-inline']`)).toHaveText("Old inline link");
@@ -595,7 +595,7 @@ describe("comparison in Obsidian", () => {
     await expect($(grid).$("p=Second proposal.")).toBeDisplayed();
     await expect($(grid).$("p=Second original.")).toBeDisplayed();
     await $(grid).$("h2=New heading").click();
-    await browser.keys(["Alt", "ArrowLeft"]);
+    await browser.keys(["Alt", "ArrowRight"]);
     await expect($(progress)).toHaveText("Open: 1 · Accepted: 1 · Ignored: 1");
     await expect($$(`${grid} [data-diff-operation]`)).toBeElementsArrayOfSize(1);
     await $(readingToggle).click();
@@ -609,6 +609,8 @@ describe("comparison in Obsidian", () => {
       const source = reverse ? "Comparison.md" : "Original.md";
       const target = reverse ? "Original.md" : "Comparison.md";
       const targetSide = reverse ? "left" : "right";
+      const acceptKey = reverse ? "ArrowLeft" : "ArrowRight";
+      const ignoreKey = reverse ? "ArrowRight" : "ArrowLeft";
       const sourceList = "- **New item**\n  - New nested item\n- Shared list item";
       const targetList = "- **Old item**\n  - Old nested item\n- Shared list item";
       const sourceTable = "| Key | Value |\n| --- | --- |\n| Port | 8080 |";
@@ -640,10 +642,12 @@ describe("comparison in Obsidian", () => {
       const ignoreList = ignoreBlock("strong", "New item");
       await expect(acceptList).toHaveText("Accept");
       await expect(acceptList.$('[aria-hidden="true"] svg.lucide-check')).toBeDisplayed();
+      await expect(acceptList).toHaveAttribute("aria-keyshortcuts", `Alt+${acceptKey}`);
       await expect(ignoreList).toHaveText("Ignore");
       await expect(ignoreList.$('[aria-hidden="true"] svg.lucide-x')).toBeDisplayed();
+      await expect(ignoreList).toHaveAttribute("aria-keyshortcuts", `Alt+${ignoreKey}`);
       await expect(row("strong", "New item")).toHaveAttribute("aria-current", "true");
-      await browser.keys(["Alt", "ArrowRight"]);
+      await browser.keys(["Alt", acceptKey]);
       await expect(row("strong", "New item").$(`[data-reading-side="${targetSide}"] ul ul`)).toHaveText("New nested item");
       await expect($(progress)).toHaveText("Open: 6 · Accepted: 2 · Ignored: 0");
       assert.equal(await readSaved(target), targetText);
@@ -652,7 +656,7 @@ describe("comparison in Obsidian", () => {
 
       await selectBlock("td", "8080");
       await expect(row("td", "8080")).toHaveAttribute("aria-current", "true");
-      await browser.keys(["Alt", "ArrowLeft"]);
+      await browser.keys(["Alt", ignoreKey]);
       await expect(row("td", "8080").$('[data-diff-operation]')).not.toExist();
       await expect(row("td", "8080").$('[data-reading-side] .file-diff-sbs-reading-status')).toHaveText("Ignored");
       await expect($(save)).toBeDisabled();
@@ -944,7 +948,8 @@ describe("comparison in Obsidian", () => {
       await expect($$(badge)).toBeElementsArrayOfSize(1);
       await expect($(`${view} .file-diff-sbs-active-change .file-diff-sbs-change-position`)).toHaveText("5/5");
       await browser.saveScreenshot(join(process.cwd(), `e2e-results/change-position-${reverse ? "reverse" : "forward"}.png`));
-      await browser.keys(["Alt", "ArrowLeft"]);
+      await browser.keys(["Alt", reverse ? "ArrowRight" : "ArrowLeft"]);
+      await expect($(progress)).toHaveText("Open: 4 · Accepted: 0 · Ignored: 1");
       await expect($(badge)).toHaveText("1/4");
       await $(undo).click();
       await expect($(badge)).toHaveText("1/5");
@@ -1221,10 +1226,18 @@ describe("comparison in Obsidian", () => {
   });
 
   it("reverses direction and saves into the left target without swapping the files", async () => {
+    await expect($(accept)).toHaveAttribute("aria-keyshortcuts", "Alt+ArrowRight");
+    await expect($(ignore)).toHaveAttribute("aria-keyshortcuts", "Alt+ArrowLeft");
+    await browser.keys(["Alt", "ArrowRight"]);
+    await expect($(progress)).toHaveText("Open: 0 · Accepted: 1 · Ignored: 0");
+    await $(undo).click();
     await $(`${view} .file-diff-sbs-direction-button`).click();
     await expect($(`${view} .file-diff-sbs-left-file .file-diff-sbs-role`)).toHaveText(expect.stringContaining("Target"));
     await expect($(`${view} .file-diff-sbs-right-file .file-diff-sbs-role`)).toHaveText("Source");
-    await sourceAction("accept");
+    await expect($(accept)).toHaveAttribute("aria-keyshortcuts", "Alt+ArrowLeft");
+    await expect($(ignore)).toHaveAttribute("aria-keyshortcuts", "Alt+ArrowRight");
+    await browser.keys(["Alt", "ArrowLeft"]);
+    await expect($(progress)).toHaveText("Open: 0 · Accepted: 1 · Ignored: 0");
     await expect($(save)).toBeEnabled();
     assert.equal(await readSaved("Original.md"), original);
     await saveFromToolbar();
@@ -1293,12 +1306,12 @@ describe("comparison in Obsidian", () => {
       for (const index of [1, 2, 4]) {
         const row = $(`${view} [data-diff-row-index='${String(index)}']`);
         await row.$('.file-diff-sbs-cell[data-present="true"]').click();
-        await row.$("button[aria-keyshortcuts='Alt+ArrowLeft']").click();
+        await row.$("button.file-diff-sbs-merge-button[data-review-action='ignore']").click();
       }
       for (const index of [0, 5]) {
         const row = $(`${view} [data-diff-row-index='${String(index)}']`);
         await row.$('.file-diff-sbs-cell[data-present="true"]').click();
-        await row.$("button[aria-keyshortcuts='Alt+ArrowRight']").click();
+        await row.$("button.file-diff-sbs-merge-button[data-review-action='accept']").click();
       }
       await expect($(progress)).toHaveText("Open: 0 · Accepted: 2 · Ignored: 3");
       await saveFromToolbar();

@@ -68,7 +68,7 @@
 	"modal.introduction.tips.title": "Conseils et astuces",
 	"modal.introduction.tips.description": "Utilisez ces raccourcis et outils de révision pour parcourir rapidement une comparaison.",
 	"modal.introduction.tips.keyboard.title": "Navigation au clavier.",
-	"modal.introduction.tips.keyboard.description": "Alt+Flèche bas et Alt+Flèche haut parcourent les modifications. Alt+Flèche droite accepte, Alt+Flèche gauche ignore, Ctrl/Cmd+Z annule et Ctrl/Cmd+S enregistre.",
+	"modal.introduction.tips.keyboard.description": "Alt+Flèche bas et Alt+Flèche haut parcourent les modifications. Alt et la flèche vers le fichier cible acceptent la modification. Alt et la flèche opposée l’ignorent. Ctrl/Cmd+Z annule et Ctrl/Cmd+S enregistre.",
 	"modal.introduction.tips.keyboard.imageAlt": "Raccourcis clavier pour naviguer, accepter, ignorer, annuler et enregistrer les modifications",
 	"modal.introduction.tips.groups.title": "Groupes de modifications.",
 	"modal.introduction.tips.groups.description": "Les modifications adjacentes sont regroupées. Les groupes plus importants proposent Tout accepter et Tout ignorer, tout en gardant chaque décision vérifiable.",

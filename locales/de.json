@@ -68,7 +68,7 @@
 	"modal.introduction.tips.title": "Tipps und Tricks",
 	"modal.introduction.tips.description": "Mit diesen Tastenkürzeln und Review-Werkzeugen arbeitest du einen Vergleich zügig durch.",
 	"modal.introduction.tips.keyboard.title": "Tastaturnavigation.",
-	"modal.introduction.tips.keyboard.description": "Alt+Pfeil nach unten und Alt+Pfeil nach oben wechseln zwischen Änderungen. Alt+Pfeil nach rechts übernimmt, Alt+Pfeil nach links ignoriert, Strg/Cmd+Z macht rückgängig und Strg/Cmd+S speichert.",
+	"modal.introduction.tips.keyboard.description": "Alt+Pfeil nach unten und Alt+Pfeil nach oben wechseln zwischen Änderungen. Alt und die Pfeiltaste in Richtung Zieldatei übernehmen die Änderung. Alt und die entgegengesetzte Pfeiltaste ignorieren sie. Strg/Cmd+Z macht rückgängig und Strg/Cmd+S speichert.",
 	"modal.introduction.tips.keyboard.imageAlt": "Tastenkürzel zum Navigieren, Übernehmen, Ignorieren, Rückgängigmachen und Speichern von Änderungen",
 	"modal.introduction.tips.groups.title": "Änderungsgruppen.",
 	"modal.introduction.tips.groups.description": "Benachbarte Änderungen werden zusammengefasst. Größere Gruppen bieten Alle übernehmen und Alle ignorieren, während jede Entscheidung nachvollziehbar bleibt.",

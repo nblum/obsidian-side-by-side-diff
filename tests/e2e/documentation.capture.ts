@@ -10,8 +10,8 @@ import assets from "./screenshot-assets.json" with { type: "json" };
 const output = resolve("e2e-results/screenshots");
 const view = ".workspace-leaf.mod-active .file-diff-sbs-view";
 const save = `${view} .file-diff-sbs-save-action`;
-const accept = `${view} button[aria-keyshortcuts='Alt+ArrowRight']`;
-const activeAccept = `${view} .file-diff-sbs-active-change button[aria-keyshortcuts='Alt+ArrowRight']`;
+const accept = `${view} button.file-diff-sbs-merge-button[data-review-action='accept']`;
+const activeAccept = `${view} .file-diff-sbs-active-change button.file-diff-sbs-merge-button[data-review-action='accept']`;
 const undo = `${view} button[aria-keyshortcuts='Ctrl+Z']`;
 const left = "Release notes.md";
 const right = "Revised release notes.md";
@@ -145,8 +145,8 @@ describe("documentation screenshots (opt-in)", () => {
       };
       return { save: bounds(".file-diff-sbs-save-action"), undo: bounds("button[aria-keyshortcuts='Ctrl+Z']"),
         previous: bounds("button[aria-keyshortcuts='Alt+ArrowUp']"), next: bounds("button[aria-keyshortcuts='Alt+ArrowDown']"),
-        accept: bounds(".file-diff-sbs-active-change button[aria-keyshortcuts='Alt+ArrowRight']"),
-        ignore: bounds(".file-diff-sbs-active-change button[aria-keyshortcuts='Alt+ArrowLeft']") };
+        accept: bounds(".file-diff-sbs-active-change button.file-diff-sbs-merge-button[data-review-action='accept']"),
+        ignore: bounds(".file-diff-sbs-active-change button.file-diff-sbs-merge-button[data-review-action='ignore']") };
     }, view), null, 2));
     await $(`${view} .file-diff-sbs-direction-button`).click();
     await $(`${view} .file-diff-sbs-direction-button`).click();
@@ -164,7 +164,7 @@ describe("documentation screenshots (opt-in)", () => {
     await $(`${view} .file-diff-sbs-direction-button`).click();
     await expect($(`${view} .file-diff-sbs-right-file .file-diff-sbs-role-target`)).toExist();
 
-    await $(`${view} .file-diff-sbs-active-change button[aria-keyshortcuts='Alt+ArrowLeft']`).click();
+    await $(`${view} .file-diff-sbs-active-change button.file-diff-sbs-merge-button[data-review-action='ignore']`).click();
     await expect($$(accept)).toBeElementsArrayOfSize(4);
     await expect($(`${view} .file-diff-sbs-summary`)).toHaveText("Open: 4 · Accepted: 0 · Ignored: 1");
     await expect($(`${view} [data-review-status='ignored'] .file-diff-sbs-review-marker`)).toHaveAttribute("aria-label", "Ignored");

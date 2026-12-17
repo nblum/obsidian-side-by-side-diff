@@ -68,7 +68,7 @@
 	"modal.introduction.tips.title": "Tips en trucs",
 	"modal.introduction.tips.description": "Gebruik deze sneltoetsen en beoordelingshulpmiddelen om een vergelijking snel af te handelen.",
 	"modal.introduction.tips.keyboard.title": "Navigeren met het toetsenbord.",
-	"modal.introduction.tips.keyboard.description": "Met Alt+Pijl omlaag en Alt+Pijl omhoog ga je naar andere wijzigingen. Alt+Pijl rechts accepteert, Alt+Pijl links negeert, Ctrl/Cmd+Z maakt ongedaan en Ctrl/Cmd+S slaat op.",
+	"modal.introduction.tips.keyboard.description": "Met Alt+Pijl omlaag en Alt+Pijl omhoog ga je naar andere wijzigingen. Met Alt en de pijl naar het doelbestand accepteer je de wijziging. Met Alt en de pijl in de andere richting negeer je die. Met Ctrl/Cmd+Z maak je de actie ongedaan en met Ctrl/Cmd+S sla je op.",
 	"modal.introduction.tips.keyboard.imageAlt": "Sneltoetsen voor navigeren, accepteren, negeren, ongedaan maken en wijzigingen opslaan",
 	"modal.introduction.tips.groups.title": "Wijzigingsgroepen.",
 	"modal.introduction.tips.groups.description": "Aangrenzende wijzigingen worden gegroepeerd. Grotere groepen bieden Alles accepteren en Alles negeren, terwijl elke keuze afzonderlijk te beoordelen blijft.",

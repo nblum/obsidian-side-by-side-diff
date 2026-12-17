@@ -68,7 +68,7 @@
 	"modal.introduction.tips.title": "使用技巧",
 	"modal.introduction.tips.description": "使用这些快捷键和审阅工具，快速完成文件比较。",
 	"modal.introduction.tips.keyboard.title": "键盘导航。",
-	"modal.introduction.tips.keyboard.description": "Alt+向下箭头和 Alt+向上箭头可在更改间切换。Alt+向右箭头接受更改，Alt+向左箭头忽略更改，Ctrl/Cmd+Z 撤销，Ctrl/Cmd+S 保存。",
+	"modal.introduction.tips.keyboard.description": "Alt+向下箭头和 Alt+向上箭头可在更改间切换。按 Alt 加指向目标文件的箭头键可接受更改，按 Alt 加反方向的箭头键可忽略更改。Ctrl/Cmd+Z 撤销，Ctrl/Cmd+S 保存。",
 	"modal.introduction.tips.keyboard.imageAlt": "用于导航、接受、忽略、撤销和保存更改的键盘快捷键",
 	"modal.introduction.tips.groups.title": "更改分组。",
 	"modal.introduction.tips.groups.description": "相邻更改会归为一组。较大的更改组提供“全部接受”和“全部忽略”操作，同时仍可逐项审阅每个决定。",
